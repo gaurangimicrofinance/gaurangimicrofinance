@@ -1,88 +1,449 @@
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0060A8" />
+<meta name="description" content="ByajKhata clone - udhaar khata, byaj (interest) hisaab, reminders and statements. Works offline in your browser." />
 <title>ByajKhata - Interest Khata</title>
 <style>
 :root{
-  --blue:#0060A8; --blue-d:#004E8A; --blue-l:#E9F2FA; --blue-xl:#F4F9FD;
   --blue:#0060A8; --blue-l:#E9F2FA; --blue-xl:#F4F9FD;
   --ink:#12202C; --ink-2:#3A4A5A; --muted:#6B7C8D; --line:#E3EAF2;
   --bg:#F2F6FA; --card:#FFFFFF;
   --green:#128C5B; --green-l:#E7F6EF; --red:#D9363E; --red-l:#FDECEC;
   --amber:#B26A00; --amber-l:#FFF4E2; --violet:#6C4BC9; --violet-l:#F0EBFF;
   --r:16px; --r-sm:12px;
-  --shadow:0 1px 2px rgba(16,40,64,.06), 0 8px 24px rgba(16,40,64,.06);
   --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Noto Sans","Noto Sans Devanagari",Arial,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font); color:var(--ink); background:#DDE6EF;
+  font-size:15px; line-height:1.45; -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit;text-decoration:none}
+.app{
+  position:relative; max-width:460px; min-height:100dvh; margin:0 auto;
+  background:var(--bg); box-shadow:0 0 60px rgba(14,38,60,.18);
+  display:flex; flex-direction:column; overflow-x:hidden;
+}
+main{flex:1; padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+
+/* top bar */
+.topbar{
+  position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:8px;
+  padding:12px 12px 10px 16px; background:rgba(255,255,255,.92);
+  backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:7px;margin-right:auto}
+.brand-name{font-weight:700;font-size:19px;letter-spacing:-.4px;color:#39608F}
+.brand-name b{font-weight:800;color:var(--blue)}
+.top-actions{display:flex;align-items:center;gap:2px}
+.icon-btn{
+  width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+  color:var(--ink-2);position:relative;transition:background .15s
+}
+.icon-btn:active{background:var(--blue-l)}
+.icon-btn .dot{
+  position:absolute;top:5px;right:4px;min-width:17px;height:17px;border-radius:9px;
+  background:var(--red);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px
+}
+svg{display:block}
+.page-head{display:flex;align-items:center;gap:6px;margin:14px 0 12px}
+.page-head h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.3px}
+.page-head .icon-btn{margin-left:-8px}
+.spacer{margin-left:auto}
+
+/* typography helpers */
+.h2{font-size:15px;font-weight:700;margin:22px 0 8px;letter-spacing:-.2px}
+.muted{color:var(--muted)}
 .small{font-size:12.5px}
 .center{text-align:center}
 .green{color:var(--green)} .red{color:var(--red)}
-.mono{font-variant-numeric:tabular-nums}
 
 /* hero balance */
 .hero{
+  position:relative; overflow:hidden; border-radius:20px; padding:18px 18px 16px;
+  color:#fff; background:linear-gradient(135deg,#0060A8 0%,#0B7BC9 55%,#2E9BD8 100%);
+  box-shadow:0 10px 24px rgba(0,96,168,.28); margin-top:14px;
+}
+.hero::after{
+  content:""; position:absolute; right:-38px; top:-52px; width:170px; height:170px;
+  border-radius:50%; background:rgba(255,255,255,.10)
+}
+.hero-top{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;opacity:.92;letter-spacing:.3px;text-transform:uppercase;font-weight:600}
+.hero-top button{color:#fff;opacity:.85;display:grid;place-items:center}
+.hero-net{font-size:31px;font-weight:750;letter-spacing:-.8px;margin:6px 0 14px;font-variant-numeric:tabular-nums}
+.hero-split{display:flex;gap:10px;position:relative;z-index:1}
+.hero-split>div{
+  flex:1; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.16);
+  border-radius:12px; padding:9px 11px; display:flex;flex-direction:column;gap:2px
+}
 .hero-split span{font-size:11px;text-transform:uppercase;letter-spacing:.4px;opacity:.85;font-weight:600}
 .hero-split b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
 .hero-split .up{color:#B9F5D3} .hero-split .down{color:#FFD2D4}
-.hero-arrow{font-size:12px;margin-right:2px}
 
 /* chips + filters */
 .toolbar{display:flex;gap:8px;align-items:center;margin:16px 0 4px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto; padding:7px 13px; border-radius:999px; border:1px solid var(--line);
+  background:#fff; font-size:13px; font-weight:600; color:var(--ink-2); white-space:nowrap
+}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.searchbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 10px;margin-top:12px}
+.searchbar input{flex:1;border:0;outline:none;background:none;padding:11px 0;font-size:14px}
+.searchbar .icon-btn{width:32px;height:32px;margin-right:-6px}
+
+/* khata list */
+.list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.row{
+  display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--r);padding:12px 8px 12px 12px;box-shadow:0 1px 2px rgba(16,40,64,.03);
+  transition:transform .1s
+}
+.row:active{transform:scale(.995);background:var(--blue-xl)}
+.avatar{
+  width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;
+  font-weight:700;font-size:17px;background:var(--blue-l);color:var(--blue);
+  border:1px solid rgba(0,96,168,.12)
 }
 .row-main{flex:1;min-width:0}
 .row-name{display:flex;align-items:center;gap:6px;font-weight:650;font-size:14.5px}
-.row-name span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name-cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .row-sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row-right{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+.row-amt{font-weight:700;font-size:14.5px;text-align:right;font-variant-numeric:tabular-nums}
+.row-amt small{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:1px}
+.row .icon-btn{width:30px;height:36px;color:#9AAABA}
+.tag{font-size:9.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:var(--blue-l);color:var(--blue)}
+.tag.simple{background:var(--violet-l);color:var(--violet)}
+.tag.compound{background:var(--amber-l);color:var(--amber)}
+.tag.installment{background:var(--green-l);color:var(--green)}
+.tag.none{background:#EEF2F6;color:#5A6B7C}
+
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 20px;gap:6px}
+.empty h3{margin:14px 0 0;font-size:16px}
+.empty p{margin:0;color:var(--muted);font-size:13px;max-width:250px}
+.empty .ill{width:132px;height:132px;opacity:.95}
+
+/* fab + nav */
+.fab{
+  position:fixed; bottom:calc(84px + env(safe-area-inset-bottom)); right:max(16px, calc((100vw - 460px) / 2 + 16px)); left:auto;
+  transform:none;
+  display:flex;align-items:center;gap:7px;padding:13px 18px;border-radius:16px;
+  background:linear-gradient(180deg,#0A6DB4,#005A9E);color:#fff;font-weight:650;font-size:14px;
+  box-shadow:0 8px 20px rgba(0,96,168,.35);z-index:40
+}
+.fab:active{transform:scale(.97)}
+.nav{
+  position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:460px;
+  display:flex; background:rgba(255,255,255,.96); backdrop-filter:blur(10px);
+  border-top:1px solid var(--line); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); z-index:45
+}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 5px;color:#8A9AA9;font-size:10.5px;font-weight:600;border-radius:12px}
+.nav button.on{color:var(--blue)}
+.nav button.on .nav-ic{background:var(--blue-l)}
+.nav-ic{width:44px;height:26px;border-radius:9px;display:grid;place-items:center;transition:background .15s}
 
 /* cards + sections */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:0 1px 2px rgba(16,40,64,.03)}
-.card+.card{margin-top:10px}
 .card-title{font-size:12px;font-weight:750;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}
 .kv b{font-variant-numeric:tabular-nums}
-.sep{height:1px;background:var(--line);margin:8px 0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:11px}
 .stat span{display:block;font-size:11px;color:var(--muted);font-weight:600}
 .stat b{display:block;font-size:15px;margin-top:3px;font-variant-numeric:tabular-nums}
+
+/* buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:12px 16px;
+  border-radius:12px;background:#fff;border:1px solid var(--line);font-weight:650;font-size:14px;
+  transition:transform .08s
+}
 .btn:active{transform:scale(.98)}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 6px 14px rgba(0,96,168,.22)}
 .btn.soft{background:var(--blue-l);border-color:transparent;color:var(--blue)}
-.btn.green{background:var(--green-l);border-color:transparent;color:var(--green)}
 .btn.danger{background:var(--red-l);border-color:transparent;color:var(--red)}
 .btn.block{width:100%}
 .btn.sm{padding:8px 12px;font-size:13px;border-radius:10px}
+.btn-row{display:flex;gap:8px;margin-top:10px}
+.btn-row .btn{flex:1}
+.link{color:var(--blue);font-weight:650}
+
+/* forms */
+.form{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.field label{display:block;font-size:12.5px;font-weight:650;color:var(--ink-2);margin-bottom:6px}
+.input,select.input,textarea.input{
+  width:100%;padding:12px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;
+  outline:none;font-size:15px;transition:border-color .15s, box-shadow .15s
+}
+.input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,96,168,.12)}
+textarea.input{resize:vertical;min-height:64px}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.amount-input{
+  font-size:28px;font-weight:750;padding:10px 14px;letter-spacing:-.5px;
+  border-radius:14px;border:1.5px solid var(--line);width:100%;font-variant-numeric:tabular-nums
+}
+.hint{font-size:11.5px;color:var(--muted);margin-top:5px}
+.type-grid{display:flex;flex-direction:column;gap:9px}
+.type-card{
+  display:flex;align-items:center;gap:12px;padding:12px 13px;border:1.5px solid var(--line);
+  border-radius:14px;background:#fff;text-align:left;width:100%
+}
+.type-card .tc-ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:#EEF3F8;color:#5A6B7C;flex:0 0 40px}
+.type-card b{display:block;font-size:14.5px}
+.type-card small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.type-card .radio{width:20px;height:20px;border-radius:50%;border:2px solid #C6D2DD;margin-left:auto;flex:0 0 20px}
+.type-card.sel{border-color:var(--blue);background:var(--blue-xl);box-shadow:0 0 0 3px rgba(0,96,168,.08)}
+.type-card.sel .radio{border-color:var(--blue);border-width:6px}
+.type-card[data-type="simple"].sel{border-color:var(--violet);background:#FAF7FF}
+.type-card[data-type="simple"].sel .radio{border-color:var(--violet)}
+.type-card[data-type="compound"].sel{border-color:var(--amber);background:#FFFBF3}
+.type-card[data-type="compound"].sel .radio{border-color:var(--amber)}
+.type-card[data-type="installment"].sel{border-color:var(--green);background:#F5FCF8}
+.type-card[data-type="installment"].sel .radio{border-color:var(--green)}
+.type-card.sel .tc-ic{background:#fff}
+.seg{display:flex;background:#E9EEF4;padding:3px;border-radius:12px;gap:3px}
+.seg button{flex:1;padding:9px;border-radius:9px;font-weight:650;font-size:13.5px;color:var(--ink-2)}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(16,40,64,.14)}
+.seg button.on.gave{color:var(--red)} .seg button.on.got{color:var(--green)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0}
+.switch p{margin:0;font-size:13px;color:var(--muted)}
+.switch b{font-size:14px}
+.toggle{width:46px;height:27px;border-radius:99px;background:#D5DEE7;position:relative;transition:background .18s;flex:0 0 46px}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .18s}
+.toggle.on{background:var(--blue)}
+.toggle.on::after{transform:translateX(19px)}
+
+/* detail */
+.detail-hero{border-radius:18px;padding:16px;background:linear-gradient(160deg,#0A6DB4,#005A9E);color:#fff;margin-top:4px;box-shadow:0 10px 22px rgba(0,96,168,.24)}
+.detail-hero .who{display:flex;align-items:center;gap:10px}
+.detail-hero .avatar{background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.25)}
+.detail-hero .amt{font-size:27px;font-weight:750;letter-spacing:-.6px;margin-top:14px;font-variant-numeric:tabular-nums}
+.detail-hero .cap{font-size:12px;opacity:.85;text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.detail-stats{display:flex;gap:8px;margin-top:12px}
+.detail-stats div{flex:1;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);border-radius:11px;padding:8px 10px}
+.detail-stats span{display:block;font-size:10.5px;text-transform:uppercase;opacity:.85;font-weight:600;letter-spacing:.3px}
+.detail-stats b{font-size:14px;font-variant-numeric:tabular-nums}
 .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
 .action{background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px 4px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;font-weight:650;color:var(--ink-2)}
 .action .ai{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--blue-l);color:var(--blue)}
-.action.red .ai{background:var(--red-l);color:var(--red)}
 .action.green .ai{background:var(--green-l);color:var(--green)}
 .action.amber .ai{background:var(--amber-l);color:var(--amber)}
 
+/* timeline */
+.txn{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.txn:last-child{border-bottom:0}
+.txn .tdir{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:0 0 30px;background:var(--red-l);color:var(--red)}
+.txn.got .tdir{background:var(--green-l);color:var(--green)}
+.txn .tm{flex:1;min-width:0}
+.txn .tm b{font-weight:600;font-size:13.5px;display:block}
+.txn .tm span{font-size:11.5px;color:var(--muted)}
+.txn .ta{text-align:right;font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}
+.txn .ta small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.txn .del{color:#A9B7C4;padding:4px;margin-left:2px}
+details.brk{border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:10px;overflow:hidden}
+details.brk summary{padding:12px 14px;font-weight:650;font-size:13.5px;cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none}
+details.brk summary::-webkit-details-marker{display:none}
+details.brk summary .caret{margin-left:auto;transition:transform .2s;color:var(--muted)}
+details.brk[open] summary .caret{transform:rotate(90deg)}
+table.tbl{width:100%;border-collapse:collapse;font-size:12px}
+table.tbl th{text-align:left;color:var(--muted);font-weight:650;padding:7px 10px;border-top:1px solid var(--line);background:#FAFCFE;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px}
+table.tbl td{padding:8px 10px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+table.tbl td.r,table.tbl th.r{text-align:right}
+
+/* misc */
+.progress{height:8px;border-radius:99px;background:#E9EEF4;overflow:hidden;margin:10px 0 4px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,#128C5B,#2AB37A);border-radius:99px}
+.badge{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--blue-l);color:var(--blue)}
 .badge.warn{background:var(--amber-l);color:var(--amber)}
 .badge.over{background:var(--red-l);color:var(--red)}
 .badge.ok{background:var(--green-l);color:var(--green)}
-.banner{display:flex;gap:10px;align-items:flex-start;background:var(--blue-l);border-radius:12px;padding:11px 12px;font-size:12.5px;color:#22506E;margin-top:12px}
-.banner .bi{color:var(--blue);flex:0 0 auto;margin-top:1px}
 .bars{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:8px;padding-top:6px}
 .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
 .bar .bw{width:100%;display:flex;gap:3px;align-items:flex-end;height:100%}
+.bar .bw i{flex:1;border-radius:4px 4px 2px 2px;min-height:2px;background:var(--blue);opacity:.85}
+.bar .bw i.g{background:#9CC3E2}
+.bar small{font-size:9.5px;color:var(--muted)}
+.rem{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:8px}
+.rem .ric{width:34px;height:34px;border-radius:10px;background:var(--amber-l);color:var(--amber);display:grid;place-items:center;flex:0 0 34px}
+.rem .rm{flex:1;min-width:0}
+.rem .rm b{display:block;font-size:13.5px}
+.rem .rm span{font-size:11.5px;color:var(--muted)}
+.icon-only{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+
+/* sheet + overlay */
+.overlay{position:fixed;inset:0;background:rgba(10,26,40,.42);z-index:60;display:flex;align-items:flex-end;justify-content:center;animation:fade .16s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{
+  width:100%;max-width:460px;background:#fff;border-radius:20px 20px 0 0;padding:8px 16px calc(16px + env(safe-area-inset-bottom));
+  animation:up .2s ease; max-height:82dvh; overflow:auto
+}
+@keyframes up{from{transform:translateY(30px)}to{transform:translateY(0)}}
+.sheet .grab{width:40px;height:4px;border-radius:4px;background:#D8E2EA;margin:6px auto 12px}
+.sheet h3{margin:0 0 10px;font-size:16px}
+.sheet-item{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid var(--line);width:100%;text-align:left;font-size:14.5px}
+.sheet-item:last-child{border-bottom:0}
+.sheet-item.danger{color:var(--red)}
+.sheet-item .si{width:34px;height:34px;border-radius:10px;background:var(--blue-l);color:var(--blue);display:grid;place-items:center;flex:0 0 34px}
+.sheet-item.danger .si{background:var(--red-l);color:var(--red)}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);
+  background:#12202C;color:#fff;padding:11px 16px;border-radius:12px;font-size:13px;z-index:90;
+  opacity:0;transition:opacity .2s,transform .2s;max-width:320px;text-align:center;pointer-events:none
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* lock screen */
+.lock{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;background:linear-gradient(180deg,#F4F9FD,#E4EFF8)}
+.lock h2{margin:16px 0 4px;font-size:20px}
+.pin{display:flex;gap:10px;margin-top:22px}
+.pin i{width:14px;height:14px;border-radius:50%;background:#fff;border:1.5px solid #A9BDCF}
+.pin i.f{background:var(--blue);border-color:var(--blue)}
+.keys{display:grid;grid-template-columns:repeat(3,70px);gap:10px;margin-top:26px}
+.key{height:58px;border-radius:16px;background:#fff;box-shadow:0 1px 3px rgba(16,40,64,.1);font-size:22px;font-weight:600}
+.key:active{background:var(--blue-l)}
+
+/* print */
+#print-root{display:none}
+@media print{
+  body{background:#fff}
   body>*{display:none!important}
   #print-root{display:block!important}
   .stmt{color:#111;font-size:11px;font-family:Arial,Helvetica,sans-serif}
-  .stmt .no-print{display:none}
   @page{margin:14mm}
 }
 .stmt{max-width:760px;margin:0 auto;padding:22px}
+.stmt h1{font-size:20px;margin:0}
+.stmt .sh{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0060A8;padding-bottom:10px;margin-bottom:14px}
+.stmt .meta{display:flex;gap:24px;flex-wrap:wrap;font-size:11px;margin-bottom:12px;color:#333}
+.stmt table{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:6px}
+.stmt th{background:#EEF4FA;text-align:left;padding:6px;border:1px solid #CFDCE8}
+.stmt td{padding:6px;border:1px solid #DCE6EF}
+.stmt .r{text-align:right}
+.stmt .tot{display:flex;justify-content:flex-end;gap:30px;margin-top:12px;font-size:11.5px}
+.stmt .foot{margin-top:18px;font-size:9.5px;color:#666;border-top:1px solid #DCE6EF;padding-top:8px}
+
+@media (max-width:380px){
+  .hero-net{font-size:27px}
+}
+</style>
+</head>
+<body>
+<div id="app" class="app"></div>
+<div id="modal-root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="print-root"></div>
+<script>
+/* ============================================================
+   ByajKhata clone - single file web app
+   Data stays on the device (localStorage). No account, no server.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var KEY = 'byajkhata.clone.v1';
+  var VERSION = '1.0.0';
+  var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
+
+  /* ---------- tiny helpers ---------- */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+  function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function toDate(iso) {
+    var p = String(iso || todayISO()).split('-');
+    return new Date(+p[0], (+p[1] || 1) - 1, +p[2] || 1);
+  }
+  function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function addDays(iso, n) {
+    var d = toDate(iso); d.setDate(d.getDate() + n); return isoOf(d);
+  }
+  function daysBetween(a, b) {
+    return Math.round((toDate(b) - toDate(a)) / 86400000);
+  }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fmtDate(iso) {
+    if (!iso) return '';
+    var d = toDate(iso);
+    return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  function fmtShort(iso) {
+    var d = toDate(iso);
+    return d.getDate() + ' ' + MON[d.getMonth()];
+  }
+  function monthKey(iso) { return String(iso).slice(0, 7); }
+  function monthLabel(key) {
+    var p = key.split('-');
+    return MON[(+p[1] || 1) - 1] + ' ' + String(p[0]).slice(2);
+  }
+  function money(n, withSign) {
+    var v = round2(Math.abs(Number(n) || 0));
     var s = v.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     return (n < 0 ? '-' : (withSign ? '+' : '')) + (db.settings.currency || '\u20B9') + s;
   }
-  function monthStart(iso) { return String(iso).slice(0, 7) + '-01'; }
 
   /* ---------- language ---------- */
   var EN = {
+    khatas: 'Khatas', reports: 'Reports', calculator: 'Calculator', settings: 'Settings',
+    net_balance: 'Net balance', youll_get: "You'll get", youll_give: "You'll give",
+    search: 'Search name or phone', all: 'All', get_tab: "You'll get", give_tab: "You'll give",
+    settled_tab: 'Settled', add_khata: 'Add Khata', no_khata: 'No khata yet',
+    no_khata_sub: 'Add your first khata and start keeping hisaab in seconds.',
+    add_first: 'Add your first khata', choose_type: 'Choose accounting type',
+    no_interest: 'No Interest Khata', no_interest_sub: 'Simple udhaar, no byaj',
+    simple: 'Simple Interest Khata', simple_sub: 'Byaj on the amount you gave',
+    compound: 'Compounding Khata', compound_sub: 'Byaj is added back to principal',
+    installment: 'Installment Khata', installment_sub: 'Fixed EMI, tenure and due dates',
+    for_no_interest: 'FOR WITHOUT INTEREST TRANSACTIONS', for_interest: 'FOR INTEREST TRANSACTIONS',
+    for_installment: 'FOR INSTALLMENT LOANS',
+    khata_name: 'Name', phone: 'Phone number (optional)', rate: 'Byaj rate',
+    start_date: 'Start date', save: 'Save', cancel: 'Cancel', delete: 'Delete',
+    edit: 'Edit', name: 'Name', you_gave: 'You Gave', you_got: 'You Got',
+    add_transaction: 'Add transaction', statement: 'Statement', remind: 'Reminder',
+    whatsapp: 'WhatsApp', principal: 'Principal', interest: 'Byaj', total_balance: 'Total balance',
+    transactions: 'Transactions', no_txn: 'No transaction yet. Add the first entry.',
+    settle: 'Settle khata', options: 'Khata options', amount: 'Amount', date: 'Date',
+    note: 'Note (optional)', save_txn: 'Save entry', delete_khata_q: 'Delete this khata and all its entries?',
+    reminder: 'Reminder', add_reminder: 'Add reminder', reminder_note: 'What is this reminder for?',
+    upcoming: 'Upcoming', overdue: 'Overdue', no_reminders: 'No reminders yet.',
+    this_month: 'This month', export_csv: 'Export CSV', print_report: 'Print report',
+    backup: 'Backup file', restore: 'Restore file', reset: 'Reset demo data',
+    language: 'Language', app_lock: 'App lock', pin: '4-digit PIN', set_pin: 'Set PIN',
+    remove_pin: 'Remove PIN', about: 'About', version: 'Version', currency: 'Currency',
+    business_name: 'Your business name', interest_calc: 'Interest calculator', duration: 'Duration',
+    results: 'Result', breakdown: 'Interest breakdown', opening: 'Opening', closing: 'Closing',
+    changes: 'Entries', month: 'Month', year: 'Year', day: 'Day', week: 'Week',
+    total_interest: 'Total byaj', maturity: 'Maturity amount', optional: 'optional',
+    interest_free: 'Without interest', yes: 'Yes', no: 'No',
+    delete_txn_q: 'Delete this entry?', settle_q: 'Settle this khata with the full balance?',
+    saved: 'Saved', deleted: 'Deleted', invalid_file: 'This file is not a valid backup.',
+    imported: 'Backup restored', no_data: 'No data to export', due_today: 'Due today',
+    total: 'Total', all_khatas: 'All khatas', interest_earned: 'Byaj so far',
+    per_month: 'per month', per_year: 'per year', per_day: 'per day', per_week: 'per week',
+    installments: 'Installments', paid: 'Paid', remaining: 'Remaining', next_due: 'Next due',
+    khata_types: 'Khata type', rate_hint: 'Example: 2 means 2% byaj', more: 'More',
+    lock_note: 'Local lock only. It does not encrypt your data.',
+    enter_pin: 'Enter your PIN', wrong_pin: 'Wrong PIN', lock_now: 'Lock now',
     statement_for: 'Statement of account', generated_on: 'Generated on', by: 'By',
     due_on: 'Due', no_due: 'No due', search_empty: 'Nothing matches your search.',
     total_khatas: 'Khatas', net_flow: 'Net flow', send: 'Send on WhatsApp',
@@ -90,6 +451,45 @@
     rate_period: 'Rate period', unit: 'Unit',
     type_none: 'No byaj', type_simple: 'Simple', type_compound: 'Compound', type_installment: 'Installment',
     sync_note: 'All data is saved in this browser only. Take a backup file to keep it safe.'
+  };
+  var HI = {
+    khatas: 'खाते', reports: 'रिपोर्ट', calculator: 'कैलकुलेटर', settings: 'सेटिंग',
+    net_balance: 'कुल बैलेंस', youll_get: 'आपको मिलेंगे', youll_give: 'आपको देने हैं',
+    search: 'नाम या फोन खोजें', all: 'सभी', get_tab: 'मिलने वाले', give_tab: 'देने वाले',
+    settled_tab: 'हिसाब बराबर', add_khata: 'खाता जोड़ें', no_khata: 'अभी कोई खाता नहीं',
+    no_khata_sub: 'पहला खाता जोड़ें और हिसाब रखना शुरू करें।', add_first: 'पहला खाता जोड़ें',
+    choose_type: 'हिसाब का प्रकार चुनें', no_interest: 'बिना ब्याज खाता', no_interest_sub: 'साधारण उधार, बिना ब्याज',
+    simple: 'साधारण ब्याज खाता', simple_sub: 'दी गई राशि पर ब्याज', compound: 'चक्रवृद्धि खाता',
+    compound_sub: 'ब्याज मूलधन में जुड़ता है', installment: 'किस्त खाता', installment_sub: 'तय किस्त, अवधि और तारीख',
+    for_no_interest: 'बिना ब्याज लेन-देन के लिए', for_interest: 'ब्याज वाले लेन-देन के लिए',
+    for_installment: 'किस्त कर्ज के लिए', khata_name: 'नाम', phone: 'फोन नंबर (वैकल्पिक)',
+    rate: 'ब्याज दर', start_date: 'शुरू तारीख', save: 'सेव करें', cancel: 'रद्द करें',
+    delete: 'हटाएं', edit: 'बदलें', name: 'नाम', you_gave: 'आपने दिए', you_got: 'आपको मिले',
+    add_transaction: 'लेन-देन जोड़ें', statement: 'स्टेटमेंट', remind: 'याद दिलाएं', whatsapp: 'व्हाट्सएप',
+    principal: 'मूलधन', interest: 'ब्याज', total_balance: 'कुल बकाया', transactions: 'लेन-देन',
+    no_txn: 'कोई लेन-देन नहीं। पहली एंट्री जोड़ें।', settle: 'खाता बराबर करें',
+    options: 'खाता विकल्प', amount: 'राशि', date: 'तारीख', note: 'नोट (वैकल्पिक)',
+    save_txn: 'एंट्री सेव करें', delete_khata_q: 'यह खाता और इसकी सभी एंट्री हटाएं?',
+    reminder: 'रिमाइंडर', add_reminder: 'रिमाइंडर जोड़ें', reminder_note: 'यह रिमाइंडर किस लिए है?',
+    upcoming: 'आने वाले', overdue: 'बकाया', no_reminders: 'अभी कोई रिमाइंडर नहीं।',
+    this_month: 'इस महीने', export_csv: 'CSV डाउनलोड', print_report: 'रिपोर्ट प्रिंट',
+    backup: 'बैकअप फाइल', restore: 'फाइल रिस्टोर', reset: 'डेमो डेटा हटाएं',
+    language: 'भाषा', app_lock: 'ऐप लॉक', pin: '4 अंकों का पिन', set_pin: 'पिन सेट करें',
+    remove_pin: 'पिन हटाएं', about: 'ऐप के बारे में', version: 'वर्जन', currency: 'मुद्रा',
+    business_name: 'आपके व्यापार का नाम', interest_calc: 'ब्याज कैलकुलेटर', duration: 'समय',
+    results: 'नतीजा', breakdown: 'ब्याज का हिसाब', opening: 'शुरुआती', closing: 'अंतिम',
+    changes: 'एंट्री', month: 'महीना', year: 'साल', day: 'दिन', week: 'हफ्ता',
+    total_interest: 'कुल ब्याज', maturity: 'कुल राशि', optional: 'वैकल्पिक',
+    interest_free: 'बिना ब्याज', yes: 'हां', no: 'नहीं', delete_txn_q: 'यह एंट्री हटाएं?',
+    settle_q: 'पूरा बैलेंस देकर खाता बराबर करें?', saved: 'सेव हो गया', deleted: 'हटा दिया',
+    invalid_file: 'यह सही बैकअप फाइल नहीं है।', imported: 'बैकअप रिस्टोर हो गया',
+    no_data: 'डाउनलोड के लिए डेटा नहीं', due_today: 'आज देय', total: 'कुल',
+    all_khatas: 'सभी खाते', interest_earned: 'अब तक ब्याज',
+    per_month: 'प्रति महीना', per_year: 'प्रति साल', per_day: 'प्रति दिन', per_week: 'प्रति हफ्ता',
+    installments: 'किस्तें', paid: 'जमा', remaining: 'बाकी', next_due: 'अगली तारीख',
+    khata_types: 'खाते का प्रकार', rate_hint: 'जैसे 2 का मतलब 2% ब्याज', more: 'और',
+    lock_note: 'यह सिर्फ स्थानीय लॉक है। डेटा एन्क्रिप्ट नहीं होता।',
+    enter_pin: 'अपना पिन डालें', wrong_pin: 'गलत पिन', lock_now: 'अभी लॉक करें',
     statement_for: 'खाता स्टेटमेंट', generated_on: 'बनाया गया', by: 'द्वारा',
     due_on: 'देय', no_due: 'कोई बकाया नहीं', search_empty: 'कुछ नहीं मिला।',
     total_khatas: 'खाते', net_flow: 'नेट फ्लो', send: 'व्हाट्सएप पर भेजें',
@@ -97,25 +497,135 @@
     rate_period: 'ब्याज अवधि', unit: 'इकाई',
     type_none: 'बिना ब्याज', type_simple: 'साधारण', type_compound: 'चक्रवृद्धि', type_installment: 'किस्त',
     sync_note: 'सारा डेटा इसी ब्राउज़र में सेव है। बैकअप फाइल जरूर रखें।'
+  };
+  function t(key) {
+    var lang = db && db.settings ? db.settings.lang : 'en';
+    if (lang === 'hi' && HI[key]) return HI[key];
+    return EN[key] || key;
+  }
+
+  /* ---------- icons ---------- */
+  var ICONS = {
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    more: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>',
+    calc: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.4-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7A2 2 0 0 1 22 16.9z"/>',
+    msg: '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/>',
+    print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
     close: '<path d="M18 6L6 18M6 6l12 12"/>',
     check: '<path d="M20 6L9 17l-5-5"/>',
-    cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
     upload: '<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
     lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
     eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.2A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.2 6.2A17 17 0 0 0 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4.3-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
     arrowUp: '<path d="M12 19V5M5 12l7-7 7 7"/>',
     arrowDown: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
-    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 21a6.5 6.5 0 0 1 13 0"/><path d="M17 5.5a3.5 3.5 0 0 1 0 7M22 21a6 6 0 0 0-3.5-5.4"/>',
     file: '<path d="M6 2h8l6 6v14H6z"/><path d="M14 2v6h6"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-    spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>'
   };
   function icon(name, size, sw) {
     return '<svg viewBox="0 0 24 24" width="' + (size || 20) + '" height="' + (size || 20) + '" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.8) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
+  function logo(size) {
+    var s = size || 28;
+    return '<svg viewBox="0 0 38 32" width="' + (s * 38 / 32) + '" height="' + s + '" fill="none" aria-hidden="true">' +
+      '<path d="M6.3 16L11.96 10.34C13.25 9.05 13.25 6.95 11.96 5.66C9.87 3.57 6.3 5.05 6.3 8V16ZM6.3 16L11.96 21.66C13.25 22.95 13.25 25.05 11.96 26.34C9.87 28.43 6.3 26.95 6.3 24V16Z" stroke="#0060A8" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="M19.63 8L13.52 14.12C12.48 15.16 12.48 16.84 13.52 17.89L19.63 24" stroke="#0060A8" stroke-width="2.2" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+
+  /* ---------- persistence ---------- */
+  var db = null;
+
+  function blankDB() {
+    return {
+      version: 1,
+      settings: { lang: 'en', currency: '\u20B9', pin: '', business: '', hide: false },
+      khatas: []
+    };
+  }
+
+  function load() {
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+    if (raw) {
+      try {
+        var p = JSON.parse(raw);
+        if (p && p.khatas) {
+          p.settings = Object.assign(blankDB().settings, p.settings || {});
+          db = p;
+          return;
+        }
+      } catch (e) { /* corrupted, start fresh */ }
+    }
+    db = blankDB();
+    db.khatas = demoData();
+    save();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Storage is full'); }
+  }
+
+  function demoData() {
+    var today = todayISO();
+    function khata(o) {
+      return Object.assign({
+        id: uid(), name: '', phone: '', type: 'none', rate: 0, ratePeriod: 'month',
+        compoundEvery: 'month', startDate: today, note: '', settled: false, createdAt: today,
+        installments: { amount: 0, count: 0, every: 'month' },
+        reminders: [], txns: []
+      }, o);
+    }
+    function tx(dir, amount, daysAgo, note) {
+      return { id: uid(), dir: dir, amount: amount, date: addDays(today, -daysAgo), note: note || '', interest: 0 };
+    }
+    var list = [];
+    list.push(khata({
+      name: 'Rahul Modi', phone: '9876543210', type: 'simple', rate: 2, ratePeriod: 'month',
+      startDate: addDays(today, -95),
+      txns: [tx('gave', 100000, 95, 'Udhaar diya'), tx('got', 25000, 22, 'Part payment')]
+    }));
+    list.push(khata({
+      name: 'Chandramukhi Mata', phone: '', type: 'compound', rate: 1.5, ratePeriod: 'month',
+      compoundEvery: 'month', startDate: addDays(today, -120),
+      txns: [tx('gave', 23000, 120, 'Loan for shop')]
+    }));
+    list.push(khata({
+      name: 'Amit Lal Nehru', phone: '9812345678', type: 'none',
+      startDate: addDays(today, -60),
+      txns: [tx('gave', 50000, 60, 'Bike'), tx('got', 10000, 15, 'Cash')]
+    }));
+    list.push(khata({
+      name: 'Dr. Prahlad Jhorar', type: 'simple', rate: 3, ratePeriod: 'month',
+      startDate: addDays(today, -48),
+      txns: [tx('gave', 10000, 48, 'Emergency')]
+    }));
+    list.push(khata({
+      name: 'Vikas Chahar', phone: '9000011111', type: 'installment', rate: 0,
+      startDate: addDays(today, -70),
+      installments: { amount: 5000, count: 10, every: 'month' },
+      txns: [tx('gave', 50000, 70, 'Installment loan'), tx('got', 5000, 40, 'EMI 1'), tx('got', 5000, 10, 'EMI 2')]
+    }));
+    return list;
+  }
+
+  /* ============================================================
+     Finance engine
+     - simple   : byaj on principal only, never added to principal
+     - compound : byaj capitalised at each cycle (month/week/year/day)
+     - none     : no byaj
+     - installment: no/optional byaj, EMI schedule on top
+     ============================================================ */
+  function computeKhata(k, asOfISO) {
     var asOf = asOfISO || todayISO();
     var txns = (k.txns || []).slice().sort(function (a, b) { return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0); });
     var start = k.startDate || (txns[0] && txns[0].date) || asOf;
@@ -123,38 +633,126 @@
     if (start > asOf) start = asOf;
     var rate = num(k.rate);
     var perDay = rate / 100 / (PERIOD_DAYS[k.ratePeriod] || 30);
-    };
-  }
+    if (k.type === 'none' || k.type === 'installment') perDay = rate ? perDay : 0;
+    var cycle = PERIOD_DAYS[k.compoundEvery || 'month'] || 30;
+    var principal = 0, accrued = 0, capInterest = 0, given = 0, taken = 0;
+    var buckets = [], cur = null, ti = 0;
 
-  function khataStatus(k) {
-    var s = computeKhata(k);
-    if (Math.abs(s.net) < 1) return 'settled';
-    return s.net > 0 ? 'get' : 'give';
+    function ensureBucket(day) {
+      var mk = monthKey(day);
+      if (!cur || cur.key !== mk) {
+        if (cur) cur.closing = round2(principal + accrued);
+        cur = { key: mk, opening: round2(principal + accrued), interest: 0, flow: 0 };
+        buckets.push(cur);
+      }
+    }
+    function apply(t) {
+      var amt = num(t.amount);
+      if (t.dir === 'gave') { principal += amt; given += amt; cur.flow += amt; }
+      else { principal -= amt; taken += amt; cur.flow -= amt; }
+    }
+
+    var days = Math.max(0, daysBetween(start, asOf));
+    for (var i = 0; i < days; i++) {
+      var d = addDays(start, i);
+      ensureBucket(d);
+      while (ti < txns.length && txns[ti].date <= d) { apply(txns[ti]); ti++; }
+      if (principal > 0 && perDay > 0) {
+        var int = principal * perDay;
+        accrued += int;
+        cur.interest += int;
+        if (k.type === 'compound' && (i + 1) % cycle === 0) {
+          principal += accrued; capInterest += accrued; accrued = 0;
+        }
+      }
+    }
+    ensureBucket(asOf);
+    while (ti < txns.length && txns[ti].date <= asOf) { apply(txns[ti]); ti++; }
+    if (cur) cur.closing = round2(principal + accrued);
+
+    var interest = accrued + capInterest;
+    var net = principal + accrued;
+    var lastDate = start;
+    for (var j = 0; j < txns.length; j++) if (txns[j].date <= asOf) lastDate = txns[j].date;
+    return {
+      principal: round2(principal), interest: round2(interest), accrued: round2(accrued),
+      net: round2(net), given: round2(given), taken: round2(taken),
+      buckets: buckets, lastDate: lastDate
+    };
   }
 
   function totals(asOf) {
     var get = 0, give = 0, interest = 0;
     db.khatas.forEach(function (k) {
+      var s = computeKhata(k, asOf);
+      if (s.net > 0) get += s.net; else give += -s.net;
+      interest += Math.max(0, s.interest);
+    });
+    return { get: round2(get), give: round2(give), net: round2(get - give), interest: round2(interest) };
+  }
+
+  function installmentInfo(k) {
+    var inst = k.installments || { amount: 0, count: 0, every: 'month' };
+    var per = PERIOD_DAYS[inst.every] || 30;
+    var total = num(inst.amount) * num(inst.count);
+    var s = computeKhata(k);
+    var paid = Math.min(total, s.taken);
+    var paidCount = num(inst.amount) ? Math.floor(paid / num(inst.amount)) : 0;
+    var nextDue = '';
+    if (inst.count && paidCount < inst.count) nextDue = addDays(k.startDate || todayISO(), (paidCount + 1) * per);
+    return { total: total, paid: paid, remaining: Math.max(0, total - paid), paidCount: paidCount, count: num(inst.count), nextDue: nextDue, every: inst.every, amount: num(inst.amount) };
+  }
+
+  /* standalone calculator */
+  function calcInterest(principal, rate, months, mode, per) {
+    var pd = PERIOD_DAYS[per] || 30;
+    var periods = months * 30 / pd;
+    var p = num(principal), r = num(rate) / 100;
+    if (mode === 'compound') {
+      var total = p * Math.pow(1 + r, periods);
+      return { interest: round2(total - p), total: round2(total) };
+    }
+    return { interest: round2(p * r * periods), total: round2(p + p * r * periods) };
+  }
   /* ---------- state ---------- */
   var state = {
     route: 'home', id: null, query: '', filter: 'all', sort: 'recent',
-    showSearch: false, sheet: null, locked: false, pin: '', pinMode: 'unlock',
     showSearch: false, sheet: null, pin: '',
     toastTimer: null, calc: null
   };
 
+  function toast(msg) {
+    var el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function hueOf(name) {
+    var h = 0, s = String(name || '?');
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
     return h;
   }
-  function avatar(name, cls) {
   function avatar(name) {
     var h = hueOf(name);
     var ch = String(name || '?').trim().charAt(0).toUpperCase();
-    return '<div class="avatar ' + (cls || '') + '" style="background:hsl(' + h + ',62%,94%);color:hsl(' + h + ',52%,38%);border-color:hsl(' + h + ',50%,86%)">' + esc(ch) + '</div>';
     return '<div class="avatar" style="background:hsl(' + h + ',62%,94%);color:hsl(' + h + ',52%,38%);border-color:hsl(' + h + ',50%,86%)">' + esc(ch) + '</div>';
   }
   var TYPE_KEY = { none: 'no_interest', simple: 'simple', compound: 'compound', installment: 'installment' };
   function typeLabel(type) { return t(TYPE_KEY[type] || 'no_interest'); }
+  function typeShort(type) { return t('type_' + (type || 'none')); }
+  function modeLabel(mode) {
+    return (mode === 'compound' ? t('compound') : t('simple')).replace(/ Khata$| खाता$/, '');
+  }
+
+  function rateLabel(k) {
+    if (!num(k.rate)) return t('interest_free');
+    var p = k.ratePeriod || 'month';
+    var map = { day: 'per_day', week: 'per_week', month: 'per_month', year: 'per_year' };
+    return num(k.rate) + '% ' + t(map[p] || 'per_month');
+  }
 
   /* ---------- shell ---------- */
   function topbar() {
@@ -163,45 +761,70 @@
       '<a class="brand" href="#/">' + logo(24) + '<span class="brand-name"><b>byaj</b>Khata</span></a>' +
       '<div class="top-actions">' +
       '<button class="icon-btn" data-action="toggle-search" aria-label="' + esc(t('search')) + '">' + icon('search') + '</button>' +
-      '<button class="icon-btn" data-nav="#/reminders" aria-label="' + esc(t('reminder')) + '">' + icon('bell') + (dueReminderCount() ? '<span class="dot">' + dueReminderCount() + '</span>' : '') + '</button>' +
       '<button class="icon-btn" data-nav="#/reminders" aria-label="' + esc(t('reminder')) + '">' + icon('bell') + (due ? '<span class="dot">' + due + '</span>' : '') + '</button>' +
       '<button class="icon-btn" data-nav="#/settings" aria-label="' + esc(t('settings')) + '">' + icon('more') + '</button>' +
       '</div></header>';
   }
+
+  function navBar(active) {
+    var items = [
+      { key: 'home', label: t('khatas'), ic: 'book', href: '#/' },
+      { key: 'reports', label: t('reports'), ic: 'chart', href: '#/reports' },
+      { key: 'calc', label: t('calculator'), ic: 'calc', href: '#/calculator' },
+      { key: 'settings', label: t('settings'), ic: 'gear', href: '#/settings' }
+    ];
+    return '<nav class="nav">' + items.map(function (i) {
+      return '<button class="' + (active === i.key ? 'on' : '') + '" data-nav="' + i.href + '">' +
+        '<span class="nav-ic">' + icon(i.ic, 21) + '</span>' + esc(i.label) + '</button>';
+    }).join('') + '</nav>';
+  }
+
+  function fab() {
+    return '<button class="fab" data-nav="#/add">' + icon('plus', 19, 2.4) + esc(t('add_khata')) + '</button>';
+  }
+
+  function dueReminderCount() {
+    var n = 0, today = todayISO();
+    db.khatas.forEach(function (k) {
+      (k.reminders || []).forEach(function (r) { if (!r.done && r.date <= today) n++; });
+    });
+    return n;
   }
 
   /* ---------- home ---------- */
-  function sortKhatas(a, b) {
-    if (state.sort === 'name') return a.name.localeCompare(b.name);
-    if (state.sort === 'amount') return Math.abs(computeKhata(b).net) - Math.abs(computeKhata(a).net);
-    var la = computeKhata(a).lastDate, lb = computeKhata(b).lastDate;
-    return la < lb ? 1 : la > lb ? -1 : 0;
-  }
   function statusOf(s) { return Math.abs(s.net) < 1 ? 'settled' : s.net > 0 ? 'get' : 'give'; }
 
-  function rowHTML(k) {
-    var s = computeKhata(k);
-    var st = Math.abs(s.net) < 1 ? 'settled' : s.net > 0 ? 'get' : 'give';
   function rowHTML(k, s) {
     var st = statusOf(s);
     var last = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
     var sub = last
       ? (last.dir === 'got' ? t('you_got') : t('you_gave')) + ' ' + money(last.amount) + ' \u00B7 ' + fmtShort(last.date)
+      : t('no_txn');
+    var amtClass = st === 'get' ? 'green' : st === 'give' ? 'red' : 'muted';
+    var amtText = st === 'settled' ? t('settled_tab') : money(Math.abs(s.net));
+    return '<div class="row" data-open="' + k.id + '">' +
+      avatar(k.name) +
+      '<div class="row-main"><div class="row-name"><span class="t name-cut">' + esc(k.name) + '</span>' +
+      '<span class="tag ' + k.type + '">' + esc(typeShort(k.type)) + '</span></div>' +
+      '<div class="row-sub">' + esc(sub) + '</div></div>' +
+      '<div class="row-right"><div class="row-amt ' + amtClass + '">' + amtText +
+      '<small>' + (last ? fmtDate(last.date) : '') + '</small></div>' +
+      '<button class="icon-btn" data-sheet="' + k.id + '" aria-label="' + esc(t('options')) + '">' + icon('more', 18) + '</button></div>' +
+      '</div>';
+  }
+
   function homeView() {
     var tt = totals();
     var q = state.query.trim().toLowerCase();
     var memo = {};
     function sumOf(k) { return memo[k.id] || (memo[k.id] = computeKhata(k)); }
     var list = db.khatas.filter(function (k) {
-      if (q && !(k.name || '').toLowerCase().match(q) && !(k.phone || '').match(q)) return false;
-      var st = khataStatus(k);
       if (q && ((k.name || '') + ' ' + (k.phone || '')).toLowerCase().indexOf(q) === -1) return false;
       var st = statusOf(sumOf(k));
       if (state.filter === 'get') return st === 'get';
       if (state.filter === 'give') return st === 'give';
       if (state.filter === 'settled') return st === 'settled';
       return true;
-    }).sort(sortKhatas);
     }).sort(function (a, b) {
       if (state.sort === 'name') return a.name.localeCompare(b.name);
       if (state.sort === 'amount') return Math.abs(sumOf(b).net) - Math.abs(sumOf(a).net);
@@ -211,17 +834,155 @@
 
     var chips = [
       { k: 'all', l: t('all') }, { k: 'get', l: t('get_tab') },
+      { k: 'give', l: t('give_tab') }, { k: 'settled', l: t('settled_tab') }
+    ];
+
+    var body = '';
+    if (!db.khatas.length) {
+      body = '<div class="empty">' +
+        '<svg class="ill" viewBox="0 0 140 140" fill="none"><rect x="24" y="20" width="92" height="108" rx="12" fill="#E9F2FA" stroke="#BBD6EA" stroke-width="2"/><rect x="34" y="34" width="52" height="7" rx="3.5" fill="#BBD6EA"/><rect x="34" y="52" width="72" height="5" rx="2.5" fill="#DCEAF5"/><rect x="34" y="66" width="72" height="5" rx="2.5" fill="#DCEAF5"/><rect x="34" y="80" width="46" height="5" rx="2.5" fill="#DCEAF5"/><circle cx="100" cy="104" r="22" fill="#0060A8"/><path d="M100 94v20M90 104h20" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>' +
         '<h3>' + esc(t('no_khata')) + '</h3><p>' + esc(t('no_khata_sub')) + '</p>' +
         '<button class="btn primary" style="margin-top:12px" data-nav="#/add">' + icon('plus', 18) + esc(t('add_first')) + '</button></div>';
     } else if (!list.length) {
-      body = '<div class="empty"><h3>' + esc(t('search_empty')) + '</h3></div>';
       body = '<div class="empty"><h3>' + esc(q ? t('search_empty') : t('no_khata')) + '</h3></div>';
     } else {
-      body = '<div class="list">' + list.map(rowHTML).join('') + '</div>';
       body = '<div class="list">' + list.map(function (k) { return rowHTML(k, sumOf(k)); }).join('') + '</div>';
     }
 
     return topbar() + '<main>' +
+      '<section class="hero">' +
+      '<div class="hero-top"><span>' + esc(t('net_balance')) + '</span>' +
+      '<button data-action="toggle-hide" aria-label="hide amounts">' + icon(db.settings.hide ? 'eyeoff' : 'eye', 19) + '</button></div>' +
+      '<div class="hero-net">' + (db.settings.hide ? '\u2022\u2022\u2022\u2022\u2022\u2022' : money(tt.net, false)) + '</div>' +
+      '<div class="hero-split">' +
+      '<div><span><b class="up">\u2191</b> ' + esc(t('youll_get')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022\u2022' : money(tt.get)) + '</b></div>' +
+      '<div><span><b class="down">\u2193</b> ' + esc(t('youll_give')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022\u2022' : money(tt.give)) + '</b></div>' +
+      '</div></section>' +
+      (state.showSearch ? '<div class="searchbar">' + icon('search', 18) +
+        '<input id="q" placeholder="' + esc(t('search')) + '" value="' + esc(state.query) + '" autocomplete="off" />' +
+        '<button class="icon-btn" data-action="toggle-search">' + icon('close', 18) + '</button></div>' : '') +
+      '<div class="toolbar"><div class="chips">' + chips.map(function (c) {
+        return '<button class="chip ' + (state.filter === c.k ? 'active' : '') + '" data-filter="' + c.k + '">' + esc(c.l) + '</button>';
+      }).join('') + '</div>' +
+      '<button class="icon-btn" data-action="cycle-sort" aria-label="sort" title="' + esc(t('options')) + '">' + icon('chart', 19) + '</button></div>' +
+      body +
+      '</main>' + fab() + navBar('home');
+  }
+
+  /* ---------- khata detail ---------- */
+  function txnHTML(k, tx) {
+    var isGave = tx.dir === 'gave';
+    return '<div class="txn ' + (isGave ? 'gave' : 'got') + '">' +
+      '<div class="tdir">' + (isGave ? icon('arrowUp', 16) : icon('arrowDown', 16)) + '</div>' +
+      '<div class="tm"><b>' + esc(isGave ? t('you_gave') : t('you_got')) + (tx.note ? ' \u00B7 ' + esc(tx.note) : '') + '</b>' +
+      '<span>' + fmtDate(tx.date) + '</span></div>' +
+      '<div class="ta ' + (isGave ? 'red' : 'green') + '">' + money(tx.amount) + '</div>' +
+      '<button class="del" data-action="del-txn" data-k="' + k.id + '" data-t="' + tx.id + '" aria-label="' + esc(t('delete')) + '">' + icon('trash', 16) + '</button>' +
+      '</div>';
+  }
+
+  function breakdownHTML(k, s) {
+    if (!s.buckets.length) return '';
+    var rows = s.buckets.map(function (b) {
+      return '<tr><td>' + monthLabel(b.key) + '</td>' +
+        '<td class="r">' + money(b.opening) + '</td>' +
+        '<td class="r">' + (b.interest ? money(b.interest) : '-') + '</td>' +
+        '<td class="r">' + (b.flow ? money(b.flow, true) : '-') + '</td>' +
+        '<td class="r">' + money(b.closing) + '</td></tr>';
+    }).join('');
+    return '<details class="brk"><summary>' + icon('calc', 17) + esc(t('breakdown')) + '<span class="caret">' + icon('chev', 16) + '</span></summary>' +
+      '<table class="tbl"><thead><tr><th>' + esc(t('month')) + '</th><th class="r">' + esc(t('opening')) + '</th><th class="r">' + esc(t('interest')) + '</th><th class="r">' + esc(t('changes')) + '</th><th class="r">' + esc(t('closing')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></details>';
+  }
+
+  function detailView(id) {
+    var k = db.khatas.filter(function (x) { return x.id === id; })[0];
+    if (!k) { location.hash = '#/'; return ''; }
+    var s = computeKhata(k);
+    var isGet = s.net >= 0;
+    var txns = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var inst = k.type === 'installment' ? installmentInfo(k) : null;
+
+    var instCard = '';
+    if (inst) {
+      var pct = inst.total ? Math.min(100, Math.round(inst.paid / inst.total * 100)) : 0;
+      instCard = '<div class="card" style="margin-top:12px"><div class="card-title">' + esc(t('installments')) + '</div>' +
+        '<div class="kv"><span>' + esc(t('installments')) + '</span><b>' + money(inst.amount) + ' \u00D7 ' + inst.count + '</b></div>' +
+        '<div class="progress"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="kv small"><span>' + esc(t('paid')) + ' ' + inst.paidCount + '/' + inst.count + '</span><span>' + money(inst.paid) + ' / ' + money(inst.total) + '</span></div>' +
+        (inst.nextDue ? '<div class="kv"><span>' + esc(t('next_due')) + '</span><b>' + fmtDate(inst.nextDue) + '</b></div>' : '') +
+        '</div>';
+    }
+
+    var rems = (k.reminders || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var remCard = rems.length ? '<div class="card" style="margin-top:12px"><div class="card-title">' + esc(t('reminder')) + '</div>' +
+      rems.map(function (r) {
+        var cls = r.done ? 'ok' : (r.date < todayISO() ? 'over' : 'warn');
+        var txt = r.done ? t('paid') : (r.date < todayISO() ? t('overdue') : (r.date === todayISO() ? t('due_today') : t('upcoming')));
+        return '<div class="rem"><div class="ric">' + icon('bell', 17) + '</div><div class="rm"><b>' + esc(r.note || t('reminder')) + '</b><span>' + fmtDate(r.date) + '</span></div>' +
+          '<span class="badge ' + cls + '">' + esc(txt) + '</span>' +
+          (r.done ? '' : '<button class="icon-only" data-action="done-reminder" data-k="' + k.id + '" data-r="' + r.id + '">' + icon('check', 17) + '</button>') +
+          '</div>';
+      }).join('') + '</div>' : '';
+
+    var phone = (k.phone || '').replace(/[^0-9]/g, '');
+    var callBtn = phone ? '<a class="action" href="tel:' + esc(phone) + '"><span class="ai">' + icon('phone', 17) + '</span>' + esc(t('phone')) + '</a>' : '';
+    var waPhone = phone.length === 10 ? '91' + phone : phone;
+
+    return topbar() + '<main>' +
+      '<div class="page-head"><button class="icon-btn" data-nav="#/">' + icon('back') + '</button>' +
+      '<h1 class="name-cut" style="max-width:210px">' + esc(k.name) + '</h1>' +
+      '<span class="spacer"></span><button class="icon-btn" data-sheet="' + k.id + '">' + icon('more') + '</button></div>' +
+
+      '<section class="detail-hero">' +
+      '<div class="who">' + avatar(k.name) + '<div><div style="font-weight:700;font-size:15px">' + esc(k.name) + '</div>' +
+      '<div style="font-size:11.5px;opacity:.85">' + esc(typeLabel(k.type)) + (num(k.rate) ? ' \u00B7 ' + esc(rateLabel(k)) : '') + '</div></div></div>' +
+      '<div class="cap" style="margin-top:14px">' + esc(Math.abs(s.net) < 1 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
+      '<div class="amt">' + money(Math.abs(s.net)) + '</div>' +
+      '<div class="detail-stats">' +
+      '<div><span>' + esc(t('principal')) + '</span><b>' + money(s.principal) + '</b></div>' +
+      '<div><span>' + esc(t('interest')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022' : money(s.interest)) + '</b></div>' +
+      '</div></section>' +
+
+      '<div class="actions">' +
+      '<button class="action green" data-nav="#/tx/' + k.id + '"><span class="ai">' + icon('plus', 18) + '</span>' + esc(t('add_transaction')) + '</button>' +
+      '<button class="action" data-action="print" data-k="' + k.id + '"><span class="ai">' + icon('print', 17) + '</span>' + esc(t('statement')) + '</button>' +
+      '<button class="action amber" data-action="add-reminder" data-k="' + k.id + '"><span class="ai">' + icon('bell', 17) + '</span>' + esc(t('remind')) + '</button>' +
+      (phone ? '<a class="action green" href="https://wa.me/' + esc(waPhone) + '?text=' + encodeURIComponent(waText(k, s)) + '" target="_blank" rel="noopener"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</a>' :
+        '<button class="action green" data-action="share-text" data-k="' + k.id + '"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</button>') +
+      '</div>' +
+
+      (callBtn ? '<div class="card" style="margin-top:12px;padding:10px 12px;display:flex;align-items:center;gap:10px">' +
+        icon('phone', 17) + '<span class="small">' + esc(k.phone) + '</span>' +
+        '<span class="spacer"></span><a class="link small" href="tel:' + esc(phone) + '">' + esc(t('phone')) + '</a></div>' : '') +
+
+      instCard + remCard +
+
+      '<div class="h2">' + esc(t('transactions')) + '</div>' +
+      '<div class="card" style="padding:4px 14px">' +
+      (txns.length ? txns.map(function (x) { return txnHTML(k, x); }).join('') :
+        '<p class="small muted" style="padding:14px 2px">' + esc(t('no_txn')) + '</p>') +
+      '</div>' +
+
+      breakdownHTML(k, s) +
+
+      '<div class="btn-row" style="margin-top:16px">' +
+      '<button class="btn soft" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button>' +
+      '<button class="btn danger" data-action="delete-khata" data-k="' + k.id + '">' + icon('trash', 16) + esc(t('delete')) + '</button>' +
+      '</div>' +
+      '<p class="small muted center" style="margin:14px 0 4px">' + esc(t('sync_note')) + '</p>' +
+      '</main>' + navBar('home');
+  }
+  /* ---------- khata form ---------- */
+  function khataFormView(id) {
+    var k = id ? db.khatas.filter(function (x) { return x.id === id; })[0] : null;
+    var edit = !!k;
+    var d = k || {
+      name: '', phone: '', type: 'none', rate: '', ratePeriod: 'month', compoundEvery: 'month',
+      startDate: todayISO(), note: '', installments: { amount: '', count: '', every: 'month' }
+    };
+    var types = [
+      { k: 'none', ic: 'book' },
+      { k: 'simple', ic: 'calc' },
       { k: 'compound', ic: 'chart' },
       { k: 'installment', ic: 'file' }
     ];
@@ -229,41 +990,356 @@
     var showInterest = d.type === 'simple' || d.type === 'compound';
     var showCompound = d.type === 'compound';
     var showInst = d.type === 'installment';
+
     return topbar() + '<main>' +
       '<div class="page-head"><button class="icon-btn" data-nav="' + (edit ? '#/khata/' + k.id : '#/') + '">' + icon('back') + '</button>' +
       '<h1>' + esc(edit ? t('edit') : t('add_khata')) + '</h1></div>' +
-      '<form class="form" id="khata-form" data-id="' + (edit ? k.id : '') + '">' +
       '<form class="form" id="khata-form" data-id="' + (edit ? k.id : '') + '" data-type="' + esc(d.type) + '">' +
       '<div class="field"><label>' + esc(t('khata_name')) + '</label>' +
       '<input class="input" name="name" required maxlength="40" placeholder="' + esc(t('khata_name')) + '" value="' + esc(d.name) + '" /></div>' +
       '<div class="field"><label>' + esc(t('phone')) + '</label>' +
+      '<input class="input" name="phone" type="tel" inputmode="tel" maxlength="14" placeholder="98765 43210" value="' + esc(d.phone) + '" /></div>' +
+      '<div class="field"><label>' + esc(t('choose_type')) + '</label><div class="type-grid">' +
+      types.map(function (x) {
+        return '<button type="button" class="type-card ' + (d.type === x.k ? 'sel' : '') + '" data-type="' + x.k + '">' +
+          '<span class="tc-ic">' + icon(x.ic, 20) + '</span>' +
+          '<span><b>' + esc(typeLabel(x.k)) + '</b><small>' + esc(t(x.k === 'none' ? 'no_interest_sub' : x.k + '_sub')) + '</small></span>' +
+          '<span class="radio"></span></button>';
+      }).join('') + '</div></div>' +
+
+      '<div class="field terms-interest" style="display:' + (showInterest ? 'block' : 'none') + '">' +
+      '<label>' + esc(t('rate')) + '</label><div class="row-2">' +
+      '<input class="input" name="rate" type="number" step="0.01" min="0" inputmode="decimal" placeholder="2" value="' + esc(d.rate === 0 ? '' : d.rate) + '" />' +
+      '<select class="input" name="ratePeriod">' +
+      ['month', 'year', 'week', 'day'].map(function (p) {
+        return '<option value="' + p + '" ' + (d.ratePeriod === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
+      }).join('') + '</select></div><p class="hint">' + esc(t('rate_hint')) + '</p></div>' +
+
+      '<div class="field terms-compound" style="display:' + (showCompound ? 'block' : 'none') + '">' +
+      '<label>' + esc(t('breakdown')) + '</label>' +
+      '<select class="input" name="compoundEvery">' +
+      ['month', 'week', 'year', 'day'].map(function (p) {
+        return '<option value="' + p + '" ' + (d.compoundEvery === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
+      }).join('') + '</select><p class="hint">' + t('compound_sub') + '</p></div>' +
 
       '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
       '<div class="row-2"><div><label>' + esc(t('installments')) + ' ' + esc(t('amount')) + '</label>' +
-      '<input class="input" name="instAmount" type="number" min="0" inputmode="decimal" placeholder="5000" value="' + esc(d.installments.amount || '') + '" /></div>' +
       '<input class="input" name="instAmount" type="number" min="0" inputmode="decimal" placeholder="5000" value="' + esc(inst.amount || '') + '" /></div>' +
       '<div><label>' + esc(t('installments')) + '</label>' +
-      '<input class="input" name="instCount" type="number" min="1" inputmode="numeric" placeholder="10" value="' + esc(d.installments.count || '') + '" /></div></div>' +
-      '<div class="row-2" style="margin-top:10px"><div><label>' + esc(t('duration')) + '</label>' +
       '<input class="input" name="instCount" type="number" min="1" inputmode="numeric" placeholder="10" value="' + esc(inst.count || '') + '" /></div></div>' +
       '<div class="field" style="margin-top:10px"><label>' + esc(t('duration')) + '</label>' +
       '<select class="input" name="instEvery">' +
       ['month', 'week'].map(function (p) {
-        return '<option value="' + p + '" ' + (d.installments.every === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
-      }).join('') + '</select></div>' +
-      '<div><label>' + esc(t('start_date')) + '</label>' +
-      '<input class="input" name="startDate" type="date" value="' + esc(d.startDate) + '" /></div></div></div>' +
         return '<option value="' + p + '" ' + (inst.every === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
       }).join('') + '</select></div></div>' +
 
-      '<div class="field terms-date" style="display:' + (showInterest ? 'block' : 'none') + '">' +
-      '<label>' + esc(t('start_date')) + '</label>' +
-      '<input class="input" name="startDate2" type="date" value="' + esc(d.startDate) + '" /></div>' +
       '<div class="field"><label>' + esc(t('start_date')) + '</label>' +
       '<input class="input" name="startDate" type="date" value="' + esc(d.startDate) + '" /></div>' +
 
       '<div class="field"><label>' + esc(t('note')) + '</label>' +
       '<textarea class="input" name="note" maxlength="200" rows="2">' + esc(d.note) + '</textarea></div>' +
+
+      '<button class="btn primary block" type="submit" style="margin-top:4px">' + icon('check', 18) + esc(edit ? t('save') : t('add_khata')) + '</button>' +
+      '</form></main>' + navBar('home');
+  }
+
+  /* ---------- transaction form ---------- */
+  function txnFormView(id) {
+    var k = db.khatas.filter(function (x) { return x.id === id; })[0];
+    if (!k) { location.hash = '#/'; return ''; }
+    var s = computeKhata(k);
+    var prefill = num(k.installments && k.installments.amount) && k.type === 'installment' ? num(k.installments.amount) : '';
+    return topbar() + '<main>' +
+      '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
+      '<h1>' + esc(t('add_transaction')) + '</h1></div>' +
+      '<div class="card" style="display:flex;align-items:center;gap:12px">' + avatar(k.name) +
+      '<div><div style="font-weight:650">' + esc(k.name) + '</div>' +
+      '<div class="small ' + (s.net >= 0 ? 'green' : 'red') + '">' + esc(s.net >= 0 ? t('youll_get') : t('youll_give')) + ' ' + money(Math.abs(s.net)) + '</div></div></div>' +
+      '<form class="form" id="txn-form" data-k="' + k.id + '" style="margin-top:16px">' +
+      '<input type="hidden" name="dir" value="gave" />' +
+      '<div class="seg" id="dir-seg">' +
+      '<button type="button" class="on gave" data-dir="gave">' + esc(t('you_gave')) + '</button>' +
+      '<button type="button" data-dir="got">' + esc(t('you_got')) + '</button></div>' +
+      '<div class="field"><label>' + esc(t('amount')) + '</label>' +
+      '<input class="amount-input" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0" value="' + prefill + '" /></div>' +
+      '<div class="row-2"><div class="field"><label>' + esc(t('date')) + '</label>' +
+      '<input class="input" name="date" type="date" value="' + todayISO() + '" required /></div>' +
+      '<div class="field"><label>' + esc(t('note')) + '</label>' +
+      '<input class="input" name="note" maxlength="60" placeholder="Cash / UPI" /></div></div>' +
+      '<div class="switch"><div><b>' + esc(t('whatsapp')) + '</b><p>' + esc(t('send')) + '</p></div>' +
+      '<button type="button" class="toggle" id="wa-toggle" aria-pressed="false"></button></div>' +
+      '<button class="btn primary block" type="submit">' + icon('check', 18) + esc(t('save_txn')) + '</button>' +
+      '</form></main>' + navBar('home');
+  }
+
+  /* ---------- calculator ---------- */
+  function calculatorView() {
+    var c = state.calc || { mode: 'simple', principal: 100000, rate: 2, per: 'month', value: 12, unit: 'month' };
+    var res = state.calc ? calcInterest(c.principal, c.rate, c.unit === 'year' ? c.value * 12 : c.value, c.mode, c.per) : null;
+    var rows = '';
+    if (res) {
+      var months = c.unit === 'year' ? c.value * 12 : c.value;
+      var step = Math.max(1, Math.round(months / 6));
+      for (var m = step; m <= months; m += step) {
+        var r = calcInterest(c.principal, c.rate, m, c.mode, c.per);
+        rows += '<tr><td>' + m + ' ' + (c.unit === 'year' ? t('month') : t('month')) + '</td><td class="r">' + money(r.interest) + '</td><td class="r">' + money(r.total) + '</td></tr>';
+      }
+      if (months % step !== 0) {
+        var rr = calcInterest(c.principal, c.rate, months, c.mode, c.per);
+        rows += '<tr><td>' + months + ' ' + t('month') + '</td><td class="r">' + money(rr.interest) + '</td><td class="r">' + money(rr.total) + '</td></tr>';
+      }
+    }
+    return topbar() + '<main>' +
+      '<div class="page-head"><h1>' + esc(t('interest_calc')) + '</h1></div>' +
+      '<form class="form card" id="calc-form">' +
+      '<div class="seg"><button type="button" class="' + (c.mode === 'simple' ? 'on' : '') + '" data-mode="simple">' + esc(modeLabel('simple')) + '</button>' +
+      '<button type="button" class="' + (c.mode === 'compound' ? 'on' : '') + '" data-mode="compound">' + esc(modeLabel('compound')) + '</button></div>' +
+      '<div class="field"><label>' + esc(t('principal')) + '</label>' +
+      '<input class="input" name="principal" type="number" min="0" step="0.01" inputmode="decimal" value="' + esc(c.principal) + '" /></div>' +
+      '<div class="row-2"><div class="field"><label>' + esc(t('rate')) + '</label>' +
+      '<input class="input" name="rate" type="number" min="0" step="0.01" inputmode="decimal" value="' + esc(c.rate) + '" /></div>' +
+      '<div class="field"><label>' + esc(t('rate_period')) + '</label>' +
+      '<select class="input" name="per">' + ['month', 'year', 'day', 'week'].map(function (p) {
+        return '<option value="' + p + '" ' + (c.per === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
+      }).join('') + '</select></div></div>' +
+      '<div class="row-2"><div class="field"><label>' + esc(t('duration')) + '</label>' +
+      '<input class="input" name="value" type="number" min="1" inputmode="numeric" value="' + esc(c.value) + '" /></div>' +
+      '<div class="field"><label>' + esc(t('unit')) + '</label><select class="input" name="unit">' +
+      '<option value="month" ' + (c.unit === 'month' ? 'selected' : '') + '>' + esc(t('month')) + '</option>' +
+      '<option value="year" ' + (c.unit === 'year' ? 'selected' : '') + '>' + esc(t('year')) + '</option></select></div></div>' +
+      '<button class="btn primary block" type="submit">' + icon('calc', 18) + esc(t('calculator')) + '</button></form>' +
+      (res ? '<div class="card" style="margin-top:12px;background:linear-gradient(160deg,#0A6DB4,#005A9E);color:#fff;border:0">' +
+        '<div class="hero-top" style="color:#fff;opacity:.85">' + esc(t('total_interest')) + '</div>' +
+        '<div style="font-size:30px;font-weight:750;letter-spacing:-.6px;margin:4px 0 10px">' + money(res.interest) + '</div>' +
+        '<div class="hero-split"><div><span>' + esc(t('principal')) + '</span><b>' + money(c.principal) + '</b></div>' +
+        '<div><span>' + esc(t('maturity')) + '</span><b>' + money(res.total) + '</b></div></div></div>' +
+        '<div class="h2">' + esc(t('breakdown')) + '</div><div class="card" style="padding:0;overflow:hidden">' +
+        '<table class="tbl"><thead><tr><th>' + esc(t('duration')) + '</th><th class="r">' + esc(t('interest')) + '</th><th class="r">' + esc(t('maturity')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+      '<p class="small muted center" style="margin:14px 0">' + esc(t('sync_note')) + '</p>' +
+      '</main>' + navBar('calc');
+  }
+
+  /* ---------- reports ---------- */
+  function reportsView() {
+    var tt = totals();
+    var months = [], now = new Date();
+    for (var i = 5; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ key: d.getFullYear() + '-' + pad(d.getMonth() + 1), gave: 0, got: 0 });
+    }
+    db.khatas.forEach(function (k) {
+      (k.txns || []).forEach(function (t) {
+        var mk = monthKey(t.date);
+        var m = months.filter(function (x) { return x.key === mk; })[0];
+        if (m) { if (t.dir === 'gave') m.gave += num(t.amount); else m.got += num(t.amount); }
+      });
+    });
+    var max = 1;
+    months.forEach(function (m) { max = Math.max(max, m.gave, m.got); });
+    var bars = months.map(function (m) {
+      return '<div class="bar"><div class="bw">' +
+        '<i style="height:' + Math.max(2, m.gave / max * 100) + '%"></i>' +
+        '<i class="g" style="height:' + Math.max(2, m.got / max * 100) + '%"></i>' +
+        '</div><small>' + monthLabel(m.key) + '</small></div>';
+    }).join('');
+    var rows = db.khatas.map(function (k) {
+      var s = computeKhata(k);
+      return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r ' + (s.net > 0 ? 'green' : s.net < 0 ? 'red' : '') + '">' + money(s.net) + '</td><td class="r">' + money(s.interest) + '</td></tr>';
+    }).join('');
+
+    return topbar() + '<main>' +
+      '<div class="page-head"><h1>' + esc(t('reports')) + '</h1></div>' +
+      '<div class="grid2">' +
+      '<div class="stat"><span>' + esc(t('youll_get')) + '</span><b class="green">' + money(tt.get) + '</b></div>' +
+      '<div class="stat"><span>' + esc(t('youll_give')) + '</span><b class="red">' + money(tt.give) + '</b></div>' +
+      '<div class="stat"><span>' + esc(t('interest_earned')) + '</span><b>' + money(tt.interest) + '</b></div>' +
+      '<div class="stat"><span>' + esc(t('total_khatas')) + '</span><b>' + db.khatas.length + '</b></div>' +
+      '</div>' +
+      '<div class="h2">' + esc(t('net_flow')) + '</div>' +
+      '<div class="card"><div class="kv small"><span style="color:var(--blue)">\u25A0 ' + esc(t('you_gave')) + '</span><span style="color:#9CC3E2">\u25A0 ' + esc(t('you_got')) + '</span></div>' +
+      '<div class="bars">' + bars + '</div></div>' +
+      '<div class="h2">' + esc(t('all_khatas')) + '</div>' +
+      '<div class="card" style="padding:0;overflow:hidden"><table class="tbl"><thead><tr><th>' + esc(t('name')) + '</th><th>' + esc(t('khata_types')) + '</th><th class="r">' + esc(t('total_balance')) + '</th><th class="r">' + esc(t('interest')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="btn-row"><button class="btn soft" data-action="export-csv">' + icon('download', 16) + esc(t('export_csv')) + '</button>' +
+      '<button class="btn" data-action="print-all">' + icon('print', 16) + esc(t('print_report')) + '</button></div>' +
+      '</main>' + navBar('reports');
+  }
+
+  /* ---------- reminders ---------- */
+  function remindersView() {
+    var all = [];
+    db.khatas.forEach(function (k) {
+      (k.reminders || []).forEach(function (r) { all.push({ k: k, r: r }); });
+    });
+    all.sort(function (a, b) { return a.r.date < b.r.date ? -1 : 1; });
+    var list = all.map(function (x) {
+      var cls = x.r.done ? 'ok' : (x.r.date < todayISO() ? 'over' : 'warn');
+      var txt = x.r.done ? t('paid') : (x.r.date < todayISO() ? t('overdue') : (x.r.date === todayISO() ? t('due_today') : t('upcoming')));
+      return '<div class="rem"><div class="ric">' + icon('bell', 17) + '</div>' +
+        '<div class="rm"><b>' + esc(x.k.name) + '</b><span>' + esc(x.r.note || t('reminder')) + ' \u00B7 ' + fmtDate(x.r.date) + '</span></div>' +
+        '<span class="badge ' + cls + '">' + esc(txt) + '</span>' +
+        '<button class="icon-only" data-nav="#/khata/' + x.k.id + '">' + icon('chev', 17) + '</button></div>';
+    }).join('');
+
+    return topbar() + '<main>' +
+      '<div class="page-head"><button class="icon-btn" data-nav="#/">' + icon('back') + '</button><h1>' + esc(t('reminder')) + '</h1></div>' +
+      (all.length ? '<div class="card" style="padding:10px">' + list + '</div>' : '<div class="empty"><h3>' + esc(t('no_reminders')) + '</h3><p>' + esc(t('reminder_note')) + '</p></div>') +
+      '<p class="small muted center" style="margin-top:16px">' + esc(t('sync_note')) + '</p>' +
+      '</main>' + navBar('home');
+  }
+
+  /* ---------- settings ---------- */
+  function settingsView() {
+    var s = db.settings;
+    return topbar() + '<main>' +
+      '<div class="page-head"><h1>' + esc(t('settings')) + '</h1></div>' +
+      '<form class="card" id="settings-form">' +
+      '<div class="card-title">' + esc(t('business_name')) + '</div>' +
+      '<input class="input" name="business" maxlength="40" placeholder="' + esc(t('business_name')) + '" value="' + esc(s.business) + '" />' +
+      '<div class="btn-row"><button class="btn primary sm" type="submit">' + esc(t('save')) + '</button></div></form>' +
+
+      '<div class="card"><div class="card-title">' + esc(t('language')) + '</div>' +
+      '<div class="seg"><button type="button" class="' + (s.lang === 'en' ? 'on' : '') + '" data-lang="en">English</button>' +
+      '<button type="button" class="' + (s.lang === 'hi' ? 'on' : '') + '" data-lang="hi">\u0939\u093F\u0928\u094D\u0926\u0940</button></div></div>' +
+
+      '<div class="card"><div class="card-title">' + esc(t('currency')) + '</div>' +
+      '<select class="input" data-currency>' +
+      ['\u20B9', '$', '\u00A3', '\u20AC', '\u20A8'].map(function (c) {
+        return '<option ' + (s.currency === c ? 'selected' : '') + '>' + c + '</option>';
+      }).join('') + '</select></div>' +
+
+      '<div class="card"><div class="card-title">' + esc(t('app_lock')) + '</div>' +
+      (s.pin
+        ? '<p class="small muted" style="margin:0 0 10px">' + esc(t('lock_note')) + '</p>' +
+          '<div class="btn-row"><button class="btn soft" data-action="lock-now">' + icon('lock', 16) + esc(t('lock_now')) + '</button>' +
+          '<button class="btn danger" data-action="remove-pin">' + esc(t('remove_pin')) + '</button></div>'
+        : '<div class="row-2"><input class="input" id="pin-input" inputmode="numeric" maxlength="4" placeholder="' + esc(t('pin')) + '" />' +
+          '<button class="btn primary" data-action="set-pin">' + esc(t('set_pin')) + '</button></div>' +
+          '<p class="hint">' + esc(t('lock_note')) + '</p>') +
+      '</div>' +
+
+      '<div class="card"><div class="card-title">' + esc(t('backup')) + '</div>' +
+      '<div class="btn-row"><button class="btn soft" data-action="backup">' + icon('download', 16) + esc(t('backup')) + '</button>' +
+      '<label class="btn" style="margin:0">' + icon('upload', 16) + esc(t('restore')) +
+      '<input type="file" accept=".json,application/json" data-action="restore" style="display:none" /></label></div>' +
+      '<div class="btn-row"><button class="btn danger" data-action="reset-all">' + icon('trash', 16) + esc(t('reset')) + '</button></div>' +
+      '<p class="hint">' + esc(t('sync_note')) + '</p></div>' +
+
+      '<div class="card"><div class="card-title">' + esc(t('about')) + '</div>' +
+      '<div class="kv"><span>ByajKhata clone</span><b>v' + VERSION + '</b></div>' +
+      '<div class="kv"><span>' + esc(t('version')) + '</span><b>web (single file)</b></div>' +
+      '<p class="hint" style="margin-top:8px">Udhaar khata, byaj and hisaab. Data stays in this browser. No login and no cloud.</p></div>' +
+      '</main>' + navBar('settings');
+  }
+
+  /* ---------- lock screen ---------- */
+  function lockView() {
+    var dots = '';
+    for (var i = 0; i < 4; i++) dots += '<i class="' + (state.pin.length > i ? 'f' : '') + '"></i>';
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+    return '<div class="lock">' + logo(46) +
+      '<h2>' + esc(t('enter_pin')) + '</h2>' +
+      '<div class="pin">' + dots + '</div>' +
+      '<div class="keys">' + keys.map(function (key) {
+        if (!key) return '<span></span>';
+        if (key === 'del') return '<button class="key" data-action="pin-del">\u232B</button>';
+        return '<button class="key" data-action="pin-key" data-v="' + key + '">' + key + '</button>';
+      }).join('') + '</div>' +
+      '<p class="small muted" style="margin-top:22px;max-width:250px">' + esc(t('lock_note')) + '</p></div>';
+  }
+
+  /* ---------- sheet ---------- */
+  function sheetView(k) {
+    return '<div class="overlay" data-action="close-sheet"><div class="sheet" onclick="event.stopPropagation()">' +
+      '<div class="grab"></div><h3>' + esc(k.name) + '</h3>' +
+      '<button class="sheet-item" data-nav="#/tx/' + k.id + '"><span class="si">' + icon('plus', 17) + '</span>' + esc(t('add_transaction')) + '</button>' +
+      '<button class="sheet-item" data-action="print" data-k="' + k.id + '"><span class="si">' + icon('print', 17) + '</span>' + esc(t('statement')) + '</button>' +
+      '<button class="sheet-item" data-action="add-reminder" data-k="' + k.id + '"><span class="si">' + icon('bell', 17) + '</span>' + esc(t('add_reminder')) + '</button>' +
+      '<button class="sheet-item" data-nav="#/edit/' + k.id + '"><span class="si">' + icon('edit', 17) + '</span>' + esc(t('edit')) + '</button>' +
+      '<button class="sheet-item" data-action="settle" data-k="' + k.id + '"><span class="si">' + icon('check', 17) + '</span>' + esc(t('settle')) + '</button>' +
+      '<button class="sheet-item danger" data-action="delete-khata" data-k="' + k.id + '"><span class="si">' + icon('trash', 17) + '</span>' + esc(t('delete')) + '</button>' +
+      '</div></div>';
+  }
+
+  function reminderSheet(k) {
+    return '<div class="overlay" data-action="close-sheet"><div class="sheet" onclick="event.stopPropagation()">' +
+      '<div class="grab"></div><h3>' + esc(t('add_reminder')) + '</h3>' +
+      '<form id="rem-form" data-k="' + k.id + '" class="form">' +
+      '<div class="field"><label>' + esc(t('date')) + '</label><input class="input" type="date" name="date" required value="' + addDays(todayISO(), 7) + '" /></div>' +
+      '<div class="field"><label>' + esc(t('reminder_note')) + '</label><input class="input" name="note" maxlength="60" placeholder="' + esc(t('interest')) + '" /></div>' +
+      '<button class="btn primary block" type="submit">' + esc(t('save')) + '</button></form></div></div>';
+  }
+  /* ---------- statements, share text ---------- */
+  function waText(k, s) {
+    var lines = [];
+    lines.push(k.name + ' - ' + (db.settings.business || 'ByajKhata'));
+    lines.push((Math.abs(s.net) < 1 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': ' + money(Math.abs(s.net)));
+    lines.push(t('principal') + ': ' + money(s.principal));
+    if (s.interest) lines.push(t('interest') + ': ' + money(s.interest));
+    return lines.join('\n');
+  }
+
+  function khataStatement(k, s) {
+    var rows = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) {
+      return '<tr><td>' + fmtDate(x.date) + '</td><td>' + (x.dir === 'gave' ? t('you_gave') : t('you_got')) + '</td>' +
+        '<td>' + esc(x.note || '') + '</td><td class="r">' + (x.dir === 'gave' ? money(x.amount) : '') + '</td>' +
+        '<td class="r">' + (x.dir === 'got' ? money(x.amount) : '') + '</td></tr>';
+    }).join('');
+    return '<div class="stmt"><div class="sh"><div><h1>' + esc(db.settings.business || 'ByajKhata') + '</h1>' +
+      '<div style="font-size:10px;color:#555">' + esc(t('statement_for')) + '</div></div>' +
+      '<div style="text-align:right;font-size:10px">' + esc(t('generated_on')) + ': ' + fmtDate(todayISO()) + '</div></div>' +
+      '<div class="meta"><div><b>' + esc(t('name')) + ':</b> ' + esc(k.name) + '</div>' +
+      (k.phone ? '<div><b>' + esc(t('phone')) + ':</b> ' + esc(k.phone) + '</div>' : '') +
+      '<div><b>' + esc(t('khata_types')) + ':</b> ' + esc(typeLabel(k.type)) + (num(k.rate) ? ' (' + esc(rateLabel(k)) + ')' : '') + '</div>' +
+      '<div><b>' + esc(t('start_date')) + ':</b> ' + fmtDate(k.startDate) + '</div></div>' +
+      '<table><thead><tr><th>' + esc(t('date')) + '</th><th>' + esc(t('changes')) + '</th><th>' + esc(t('note')) + '</th>' +
+      '<th class="r">' + esc(t('you_gave')) + '</th><th class="r">' + esc(t('you_got')) + '</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="5">' + esc(t('no_txn')) + '</td></tr>') + '</tbody></table>' +
+      '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
+      '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>' +
+      '<div>' + esc(Math.abs(s.net) < 1 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
+      '<div class="foot">' + esc(t('generated_on')) + ' ' + fmtDate(todayISO()) + ' \u00B7 ByajKhata web</div></div>';
+  }
+
+  function allStatement() {
+    var tt = totals();
+    var rows = db.khatas.map(function (k) {
+      var s = computeKhata(k);
+      return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r">' + money(s.principal) + '</td>' +
+        '<td class="r">' + money(s.interest) + '</td><td class="r">' + money(s.net) + '</td></tr>';
+    }).join('');
+    return '<div class="stmt"><div class="sh"><div><h1>' + esc(db.settings.business || 'ByajKhata') + '</h1>' +
+      '<div style="font-size:10px;color:#555">' + esc(t('all_khatas')) + '</div></div>' +
+      '<div style="text-align:right;font-size:10px">' + fmtDate(todayISO()) + '</div></div>' +
+      '<div class="meta"><div>' + esc(t('youll_get')) + ': <b>' + money(tt.get) + '</b></div>' +
+      '<div>' + esc(t('youll_give')) + ': <b>' + money(tt.give) + '</b></div>' +
+      '<div>' + esc(t('net_balance')) + ': <b>' + money(tt.net) + '</b></div></div>' +
+      '<table><thead><tr><th>' + esc(t('name')) + '</th><th>' + esc(t('khata_types')) + '</th>' +
+      '<th class="r">' + esc(t('principal')) + '</th><th class="r">' + esc(t('interest')) + '</th>' +
+      '<th class="r">' + esc(t('total_balance')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
+  }
+
+  function doPrint(html) {
+    var root = $('#print-root');
+    root.innerHTML = html;
+    setTimeout(function () { window.print(); }, 60);
+  }
+
+  function downloadFile(name, text, type) {
+    var blob = new Blob([text], { type: type || 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }
+
+  /* ---------- router ---------- */
+  function parseHash() {
+    var h = (location.hash || '').replace(/^#\/?/, '');
+    var p = h.split('/');
     return { name: p[0] || 'home', id: p[1] || null };
   }
 
@@ -275,13 +1351,96 @@
   function render() {
     var app = $('#app');
     if (db.settings.pin && !state.unlocked) { app.innerHTML = lockView(); renderModal(); return; }
+    var r = parseHash();
+    var html = '';
+    if (r.name === 'khata' && r.id) html = detailView(r.id);
+    else if (r.name === 'add') html = khataFormView(null);
+    else if (r.name === 'edit' && r.id) html = khataFormView(r.id);
+    else if (r.name === 'tx' && r.id) html = txnFormView(r.id);
+    else if (r.name === 'calculator') html = calculatorView();
+    else if (r.name === 'reports') html = reportsView();
+    else if (r.name === 'settings') html = settingsView();
+    else if (r.name === 'reminders') html = remindersView();
     else html = homeView();
     app.innerHTML = html;
     renderModal();
-    if (r.name === 'home' || r.name === 'tx') { /* keep scroll */ }
   }
 
   function renderModal() {
+    var mr = $('#modal-root');
+    if (!mr) return;
+    if (db.settings.pin && !state.unlocked) { mr.innerHTML = ''; return; }
+    if (state.sheet) {
+      var k = db.khatas.filter(function (x) { return x.id === state.sheet; })[0];
+      mr.innerHTML = k ? sheetView(k) : '';
+    } else if (state.reminderFor) {
+      var k2 = db.khatas.filter(function (x) { return x.id === state.reminderFor; })[0];
+      mr.innerHTML = k2 ? reminderSheet(k2) : '';
+    } else {
+      mr.innerHTML = '';
+    }
+  }
+
+  /* ---------- events ---------- */
+  function closest(el, sel) {
+    while (el && el !== document) {
+      if (el.matches && el.matches(sel)) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  document.addEventListener('click', function (e) {
+    var nav = closest(e.target, '[data-nav]');
+    if (nav) {
+      e.preventDefault();
+      var to = nav.getAttribute('data-nav');
+      state.sheet = null; state.reminderFor = null;
+      if (location.hash === to) render();
+      else location.hash = to;
+      return;
+    }
+    var sheet = closest(e.target, '[data-sheet]');
+    if (sheet) { state.sheet = sheet.getAttribute('data-sheet'); renderModal(); return; }
+
+    var open = closest(e.target, '[data-open]');
+    if (open) { location.hash = '#/khata/' + open.getAttribute('data-open'); return; }
+
+    var filt = closest(e.target, '[data-filter]');
+    if (filt) { state.filter = filt.getAttribute('data-filter'); render(); return; }
+
+    var lang = closest(e.target, '[data-lang]');
+    if (lang) { db.settings.lang = lang.getAttribute('data-lang'); save(); render(); return; }
+
+    var mode = closest(e.target, '[data-mode]');
+    if (mode) {
+      var m = mode.getAttribute('data-mode');
+      $$('#calc-form [data-mode]').forEach(function (b) { b.classList.toggle('on', b === mode); });
+      $('#calc-form').setAttribute('data-mode', m);
+      return;
+    }
+    var dir = closest(e.target, '[data-dir]');
+    if (dir) {
+      var dv = dir.getAttribute('data-dir');
+      $$('#dir-seg [data-dir]').forEach(function (b) {
+        b.classList.toggle('on', b === dir);
+        b.classList.toggle('gave', b === dir && dv === 'gave');
+        b.classList.toggle('got', b === dir && dv === 'got');
+      });
+      $('#txn-form [name="dir"]').value = dv;
+      return;
+    }
+    var ty = closest(e.target, '.type-card');
+    if (ty) {
+      e.preventDefault();
+      var form = $('#khata-form');
+      form.setAttribute('data-type', ty.getAttribute('data-type'));
+      $$('.type-card', form).forEach(function (c) { c.classList.toggle('sel', c === ty); });
+      var tp = ty.getAttribute('data-type');
+      var interest = tp === 'simple' || tp === 'compound';
+      $$('.terms-interest', form).forEach(function (x) { x.style.display = interest ? 'block' : 'none'; });
+      $$('.terms-compound', form).forEach(function (x) { x.style.display = tp === 'compound' ? 'block' : 'none'; });
+      $$('.terms-installment', form).forEach(function (x) { x.style.display = tp === 'installment' ? 'block' : 'none'; });
       return;
     }
 
@@ -298,7 +1457,6 @@
     var kid = act.getAttribute('data-k');
     var k = kid ? db.khatas.filter(function (x) { return x.id === kid; })[0] : null;
 
-    if (a === 'toggle-search') { state.showSearch = !state.showSearch; render(); if (state.showSearch) { var q = $('#q'); if (q) q.focus(); } return; }
     if (a === 'toggle-search') {
       state.showSearch = !state.showSearch;
       if (!state.showSearch) state.query = '';
@@ -310,69 +1468,230 @@
     if (a === 'toggle-hide') { db.settings.hide = !db.settings.hide; save(); render(); return; }
     if (a === 'cycle-sort') {
       state.sort = state.sort === 'recent' ? 'amount' : state.sort === 'amount' ? 'name' : 'recent';
-      toast(state.sort === 'recent' ? 'Recent first' : state.sort === 'amount' ? 'Big amount first' : 'Name A-Z');
       toast(t('sort_' + state.sort));
       render(); return;
     }
     if (a === 'close-sheet') { state.sheet = null; state.reminderFor = null; renderModal(); return; }
+    if (a === 'print' && k) { state.sheet = null; renderModal(); doPrint(khataStatement(k, computeKhata(k))); return; }
+    if (a === 'print-all') { doPrint(allStatement()); return; }
+    if (a === 'share-text' && k) { window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(waText(k, computeKhata(k))), '_blank'); return; }
+    if (a === 'add-reminder' && k) { state.sheet = null; state.reminderFor = k.id; renderModal(); return; }
+    if (a === 'done-reminder') {
+      var rid = act.getAttribute('data-r');
+      (k.reminders || []).forEach(function (r) { if (r.id === rid) r.done = true; });
+      save(); render(); return;
+    }
+    if (a === 'del-txn') {
+      if (!k || !confirm(t('delete_txn_q'))) return;
+      var tid = act.getAttribute('data-t');
+      k.txns = k.txns.filter(function (x) { return x.id !== tid; });
+      save(); render(); toast(t('deleted')); return;
+    }
+    if (a === 'delete-khata') {
       if (!k || !confirm(t('delete_khata_q'))) return;
       db.khatas = db.khatas.filter(function (x) { return x.id !== k.id; });
       state.sheet = null; save();
-      location.hash = '#/'; render(); toast(t('deleted')); return;
       go('#/'); toast(t('deleted')); return;
     }
     if (a === 'settle') {
       if (!k) return;
+      if (!confirm(t('settle_q'))) return;
+      var s = computeKhata(k);
+      if (Math.abs(s.net) < 1) { toast(t('settled_tab')); return; }
+      k.txns.push({
+        id: uid(), dir: s.net > 0 ? 'got' : 'gave', amount: round2(Math.abs(s.net)),
+        date: todayISO(), note: 'Settlement', interest: 0
+      });
+      save(); state.sheet = null; render(); toast(t('saved')); return;
+    }
+    if (a === 'export-csv') {
+      if (!db.khatas.length) { toast(t('no_data')); return; }
+      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note']];
+      db.khatas.forEach(function (kk) {
+        (kk.txns || []).forEach(function (x) {
+          out.push([kk.name, kk.type, x.date, x.dir, x.amount, (x.note || '').replace(/"/g, "'")]);
+        });
+      });
+      var csv = out.map(function (r) { return r.map(function (v) { return '"' + v + '"'; }).join(','); }).join('\n');
+      downloadFile('byajkhata-' + todayISO() + '.csv', csv, 'text/csv');
+      toast(t('saved')); return;
+    }
+    if (a === 'backup') {
+      downloadFile('byajkhata-backup-' + todayISO() + '.json', JSON.stringify(db, null, 2));
+      toast(t('saved')); return;
+    }
+    if (a === 'set-pin') {
+      var pin = ($('#pin-input') || {}).value || '';
+      if (!/^\d{4}$/.test(pin)) { toast('PIN must be 4 digits'); return; }
+      db.settings.pin = pin; save(); state.unlocked = true; render(); toast(t('saved')); return;
+    }
+    if (a === 'remove-pin') { db.settings.pin = ''; state.unlocked = true; save(); render(); toast(t('deleted')); return; }
+    if (a === 'lock-now') { state.unlocked = false; state.pin = ''; render(); return; }
+    if (a === 'reset-all') {
+      if (!confirm('This deletes all your khatas on this device. Continue?')) return;
+      db = blankDB(); db.khatas = demoData(); save(); state.unlocked = true; render(); toast(t('saved')); return;
+    }
+    if (a === 'pin-key') {
+      if (state.pin.length < 4) state.pin += act.getAttribute('data-v');
+      if (state.pin.length === 4) {
+        if (state.pin === db.settings.pin) { state.unlocked = true; state.pin = ''; render(); }
+        else { toast(t('wrong_pin')); state.pin = ''; setTimeout(render, 260); }
+        return;
+      }
+      render(); return;
+    }
+    if (a === 'pin-del') { state.pin = state.pin.slice(0, -1); render(); return; }
+  });
+
+  document.addEventListener('change', function (e) {
+    var cur = closest(e.target, '[data-currency]');
+    if (cur) { db.settings.currency = cur.value; save(); render(); return; }
+    var restore = closest(e.target, '[data-action="restore"]');
+    if (restore && restore.files && restore.files[0]) {
+      var file = restore.files[0];
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var p = JSON.parse(String(reader.result));
+          if (!p || !Array.isArray(p.khatas)) throw new Error('bad');
+          p.settings = Object.assign(blankDB().settings, p.settings || {});
+          db = p; save(); state.unlocked = !db.settings.pin; render(); toast(t('imported'));
+        } catch (err) { toast(t('invalid_file')); }
+      };
+      reader.readAsText(file);
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'q') {
+      state.query = e.target.value;
+      var pos = e.target.selectionStart;
+      render();
+      var q = $('#q');
+      if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (err) {} }
+    }
+  });
+
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.id === 'khata-form') {
+      e.preventDefault();
+      var fd = new FormData(f);
+      var name = String(fd.get('name') || '').trim();
+      if (!name) return;
+      var type = f.getAttribute('data-type') || 'none';
+      var id = f.getAttribute('data-id');
+      var k = id ? db.khatas.filter(function (x) { return x.id === id; })[0] : null;
+      if (!k) {
+        k = {
+          id: uid(), createdAt: todayISO(), txns: [], reminders: [], settled: false,
+          installments: { amount: 0, count: 0, every: 'month' }
+        };
+        db.khatas.push(k);
+      }
+      k.name = name;
+      k.phone = String(fd.get('phone') || '').trim();
+      k.type = type;
+      k.rate = num(fd.get('rate'));
+      k.ratePeriod = String(fd.get('ratePeriod') || 'month');
+      k.compoundEvery = String(fd.get('compoundEvery') || 'month');
+      k.installments = {
+        amount: num(fd.get('instAmount')),
         count: Math.max(0, Math.round(num(fd.get('instCount')))),
         every: String(fd.get('instEvery') || 'month')
       };
-      var sd = type === 'installment' ? fd.get('startDate') : fd.get('startDate2');
-      k.startDate = String(sd || todayISO());
       k.startDate = String(fd.get('startDate') || todayISO());
       k.note = String(fd.get('note') || '').trim();
       save();
-      location.hash = '#/khata/' + k.id;
-      render();
       go('#/khata/' + k.id);
       toast(t('saved'));
       return;
     }
+
+    if (f.id === 'txn-form') {
+      e.preventDefault();
+      var kid = f.getAttribute('data-k');
+      var kk = db.khatas.filter(function (x) { return x.id === kid; })[0];
+      if (!kk) return;
+      var amount = num(new FormData(f).get('amount'));
+      if (amount <= 0) { toast(t('amount')); return; }
+      var fdd = new FormData(f);
+      var tx = {
+        id: uid(),
+        dir: String(fdd.get('dir') || 'gave'),
+        amount: round2(amount),
+        date: String(fdd.get('date') || todayISO()),
+        note: String(fdd.get('note') || '').trim(),
+        interest: 0
+      };
       kk.txns.push(tx);
       save();
       var wantWA = $('#wa-toggle') && $('#wa-toggle').classList.contains('on');
-      location.hash = '#/khata/' + kk.id;
-      render();
       go('#/khata/' + kk.id);
       toast(t('saved'));
       if (wantWA) {
         var s2 = computeKhata(kk);
         var phone = (kk.phone || '').replace(/[^0-9]/g, '');
-        var num2 = phone.length === 10 ? '91' + phone : phone;
-        var url = 'https://wa.me/' + num2 + '?text=' + encodeURIComponent(waText(kk, s2) + '\n' + tx.note);
-        window.open(url, '_blank');
         var waPhone = phone.length === 10 ? '91' + phone : phone;
         var text = encodeURIComponent(waText(kk, s2) + '\n' + tx.note);
         window.open(waPhone ? 'https://wa.me/' + waPhone + '?text=' + text : 'https://api.whatsapp.com/send?text=' + text, '_blank');
       }
       return;
     }
+
+    if (f.id === 'rem-form') {
+      e.preventDefault();
+      var kk2 = db.khatas.filter(function (x) { return x.id === f.getAttribute('data-k'); })[0];
+      if (!kk2) return;
+      var rf = new FormData(f);
+      kk2.reminders = kk2.reminders || [];
+      kk2.reminders.push({ id: uid(), date: String(rf.get('date') || todayISO()), note: String(rf.get('note') || '').trim(), done: false });
+      save(); state.reminderFor = null; render(); toast(t('saved'));
+      return;
+    }
+
+    if (f.id === 'calc-form') {
+      e.preventDefault();
+      var cf = new FormData(f);
+      var m = f.getAttribute('data-mode') || 'simple';
+      state.calc = {
+        mode: m,
+        principal: num(cf.get('principal')),
+        rate: num(cf.get('rate')),
+        per: String(cf.get('per') || 'month'),
+        value: Math.max(1, num(cf.get('value'))),
+        unit: String(cf.get('unit') || 'month')
+      };
+      render();
+      return;
+    }
+
+    if (f.id === 'settings-form') {
+      e.preventDefault();
+      db.settings.business = String(new FormData(f).get('business') || '').trim();
+      save(); toast(t('saved'));
+      return;
     }
   });
 
-  /* WhatsApp toggle (plain button) */
-  document.addEventListener('click', function (e) {
-    var tg = closest(e.target, '#wa-toggle');
-    if (!tg) return;
-    tg.classList.toggle('on');
-    tg.setAttribute('aria-pressed', tg.classList.contains('on') ? 'true' : 'false');
-  });
-
   /* ---------- boot ---------- */
-  load();
-  state.unlocked = !db.settings.pin;
-  window.addEventListener('hashchange', function () {
-    state.sheet = null;
-    state.reminderFor = null;
+  try {
+    load();
+    state.unlocked = !db.settings.pin;
+    window.addEventListener('hashchange', function () {
+      state.sheet = null;
+      state.reminderFor = null;
+      render();
+      window.scrollTo({ top: 0 });
+    });
     render();
-    window.scrollTo({ top: 0 });
-  });
+  } catch (err) {
+    document.getElementById('app').innerHTML =
+      '<div style="padding:24px;font-family:sans-serif"><b>App load error</b><p style="color:#B00">' +
+      esc(err && err.message ? err.message : String(err)) +
+      '</p><p style="color:#666;font-size:13px">Open Settings and use Reset if the saved data is bad.</p></div>';
+  }
+})();
+</script>
+</body>
+</html>
