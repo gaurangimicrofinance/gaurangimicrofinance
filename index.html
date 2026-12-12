@@ -416,7 +416,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     installment: 'Installment Khata', installment_sub: 'Fixed EMI, tenure and due dates',
     for_no_interest: 'FOR WITHOUT INTEREST TRANSACTIONS', for_interest: 'FOR INTEREST TRANSACTIONS',
     for_installment: 'FOR INSTALLMENT LOANS',
-    khata_name: 'Name', phone: 'Phone number (optional)', rate: 'Byaj rate',
+    khata_name: 'Name', phone: 'Phone number (optional)', phone_plain: 'Phone', note_plain: 'Note', rate: 'Byaj rate',
     start_date: 'Start date', save: 'Save', cancel: 'Cancel', delete: 'Delete',
     edit: 'Edit', name: 'Name', you_gave: 'You Gave', you_got: 'You Got',
     add_transaction: 'Add transaction', statement: 'Statement', remind: 'Reminder',
@@ -462,7 +462,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     simple: 'साधारण ब्याज खाता', simple_sub: 'दी गई राशि पर ब्याज', compound: 'चक्रवृद्धि खाता',
     compound_sub: 'ब्याज मूलधन में जुड़ता है', installment: 'किस्त खाता', installment_sub: 'तय किस्त, अवधि और तारीख',
     for_no_interest: 'बिना ब्याज लेन-देन के लिए', for_interest: 'ब्याज वाले लेन-देन के लिए',
-    for_installment: 'किस्त कर्ज के लिए', khata_name: 'नाम', phone: 'फोन नंबर (वैकल्पिक)',
+    for_installment: 'किस्त कर्ज के लिए',     khata_name: 'नाम', phone: 'फोन नंबर (वैकल्पिक)', phone_plain: 'फोन', note_plain: 'नोट',
     rate: 'ब्याज दर', start_date: 'शुरू तारीख', save: 'सेव करें', cancel: 'रद्द करें',
     delete: 'हटाएं', edit: 'बदलें', name: 'नाम', you_gave: 'आपने दिए', you_got: 'आपको मिले',
     add_transaction: 'लेन-देन जोड़ें', statement: 'स्टेटमेंट', remind: 'याद दिलाएं', whatsapp: 'व्हाट्सएप',
@@ -633,7 +633,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (start > asOf) start = asOf;
     var rate = num(k.rate);
     var perDay = rate / 100 / (PERIOD_DAYS[k.ratePeriod] || 30);
-    if (k.type === 'none' || k.type === 'installment') perDay = rate ? perDay : 0;
+    if (k.type === 'none') perDay = 0;
     var cycle = PERIOD_DAYS[k.compoundEvery || 'month'] || 30;
     var principal = 0, accrued = 0, capInterest = 0, given = 0, taken = 0;
     var buckets = [], cur = null, ti = 0;
@@ -675,7 +675,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var lastDate = start;
     for (var j = 0; j < txns.length; j++) if (txns[j].date <= asOf) lastDate = txns[j].date;
     return {
-      principal: round2(principal), interest: round2(interest), accrued: round2(accrued),
+      /* principal shown = money actually outstanding, so principal + byaj = total */
+      principal: round2(round2(principal + accrued) - round2(interest)), interest: round2(interest), accrued: round2(accrued),
       net: round2(net), given: round2(given), taken: round2(taken),
       buckets: buckets, lastDate: lastDate
     };
@@ -705,8 +706,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   /* standalone calculator */
   function calcInterest(principal, rate, months, mode, per) {
-    var pd = PERIOD_DAYS[per] || 30;
-    var periods = months * 30 / pd;
+    var monthsPer = { day: 1 / 30, week: 7 / 30, month: 1, year: 12 }[per] || 1;
+    var periods = months / monthsPer;
     var p = num(principal), r = num(rate) / 100;
     if (mode === 'compound') {
       var total = p * Math.pow(1 + r, periods);
@@ -1082,7 +1083,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var step = Math.max(1, Math.round(months / 6));
       for (var m = step; m <= months; m += step) {
         var r = calcInterest(c.principal, c.rate, m, c.mode, c.per);
-        rows += '<tr><td>' + m + ' ' + (c.unit === 'year' ? t('month') : t('month')) + '</td><td class="r">' + money(r.interest) + '</td><td class="r">' + money(r.total) + '</td></tr>';
+        rows += '<tr><td>' + m + ' ' + t('month') + '</td><td class="r">' + money(r.interest) + '</td><td class="r">' + money(r.total) + '</td></tr>';
       }
       if (months % step !== 0) {
         var rr = calcInterest(c.principal, c.rate, months, c.mode, c.per);
@@ -1250,7 +1251,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   /* ---------- sheet ---------- */
   function sheetView(k) {
-    return '<div class="overlay" data-action="close-sheet"><div class="sheet" onclick="event.stopPropagation()">' +
+    return '<div class="overlay" data-action="close-sheet"><div class="sheet">' +
       '<div class="grab"></div><h3>' + esc(k.name) + '</h3>' +
       '<button class="sheet-item" data-nav="#/tx/' + k.id + '"><span class="si">' + icon('plus', 17) + '</span>' + esc(t('add_transaction')) + '</button>' +
       '<button class="sheet-item" data-action="print" data-k="' + k.id + '"><span class="si">' + icon('print', 17) + '</span>' + esc(t('statement')) + '</button>' +
@@ -1262,7 +1263,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   function reminderSheet(k) {
-    return '<div class="overlay" data-action="close-sheet"><div class="sheet" onclick="event.stopPropagation()">' +
+    return '<div class="overlay" data-action="close-sheet"><div class="sheet">' +
       '<div class="grab"></div><h3>' + esc(t('add_reminder')) + '</h3>' +
       '<form id="rem-form" data-k="' + k.id + '" class="form">' +
       '<div class="field"><label>' + esc(t('date')) + '</label><input class="input" type="date" name="date" required value="' + addDays(todayISO(), 7) + '" /></div>' +
@@ -1289,16 +1290,16 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div style="font-size:10px;color:#555">' + esc(t('statement_for')) + '</div></div>' +
       '<div style="text-align:right;font-size:10px">' + esc(t('generated_on')) + ': ' + fmtDate(todayISO()) + '</div></div>' +
       '<div class="meta"><div><b>' + esc(t('name')) + ':</b> ' + esc(k.name) + '</div>' +
-      (k.phone ? '<div><b>' + esc(t('phone')) + ':</b> ' + esc(k.phone) + '</div>' : '') +
+      (k.phone ? '<div><b>' + esc(t('phone_plain')) + ':</b> ' + esc(k.phone) + '</div>' : '') +
       '<div><b>' + esc(t('khata_types')) + ':</b> ' + esc(typeLabel(k.type)) + (num(k.rate) ? ' (' + esc(rateLabel(k)) + ')' : '') + '</div>' +
       '<div><b>' + esc(t('start_date')) + ':</b> ' + fmtDate(k.startDate) + '</div></div>' +
-      '<table><thead><tr><th>' + esc(t('date')) + '</th><th>' + esc(t('changes')) + '</th><th>' + esc(t('note')) + '</th>' +
+      '<table><thead><tr><th>' + esc(t('date')) + '</th><th>' + esc(t('changes')) + '</th><th>' + esc(t('note_plain')) + '</th>' +
       '<th class="r">' + esc(t('you_gave')) + '</th><th class="r">' + esc(t('you_got')) + '</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="5">' + esc(t('no_txn')) + '</td></tr>') + '</tbody></table>' +
       '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
       '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>' +
       '<div>' + esc(Math.abs(s.net) < 1 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
-      '<div class="foot">' + esc(t('generated_on')) + ' ' + fmtDate(todayISO()) + ' \u00B7 ByajKhata web</div></div>';
+      '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
 
   function allStatement() {
@@ -1471,7 +1472,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       toast(t('sort_' + state.sort));
       render(); return;
     }
-    if (a === 'close-sheet') { state.sheet = null; state.reminderFor = null; renderModal(); return; }
+    if (a === 'close-sheet') {
+      if (closest(e.target, '.sheet')) return;
+      state.sheet = null; state.reminderFor = null; renderModal(); return;
+    }
     if (a === 'print' && k) { state.sheet = null; renderModal(); doPrint(khataStatement(k, computeKhata(k))); return; }
     if (a === 'print-all') { doPrint(allStatement()); return; }
     if (a === 'share-text' && k) { window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(waText(k, computeKhata(k))), '_blank'); return; }
@@ -1592,7 +1596,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       k.name = name;
       k.phone = String(fd.get('phone') || '').trim();
       k.type = type;
-      k.rate = num(fd.get('rate'));
+      k.rate = (type === 'none' || type === 'installment') ? 0 : num(fd.get('rate'));
       k.ratePeriod = String(fd.get('ratePeriod') || 'month');
       k.compoundEvery = String(fd.get('compoundEvery') || 'month');
       k.installments = {
