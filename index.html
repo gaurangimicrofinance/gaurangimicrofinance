@@ -459,7 +459,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     mode_bank_neft: 'Bank - NEFT', mode_bank_rtgs: 'Bank - RTGS', mode_bank_imps: 'Bank - IMPS',
     emi_bulk: 'EMI deposit (date range)', emi_from: 'Due date from', emi_to: 'Due date to',
     emi_paid_on: 'Actual paid date', emi_found: 'EMIs in range', emi_save: 'Deposit these EMIs',
-    emi_none: 'No pending EMI in this range.', emi_saved: 'EMIs saved'
+    emi_none: 'No pending EMI in this range.', emi_saved: 'EMIs saved',
+    mixed_title: 'Split this payment', mixed_total: 'Split total',
+    mixed_hint: 'Enter each part. The parts must add up to the amount.',
+    mixed_mismatch: 'The parts do not add up to the amount.', mixed_none: 'Enter at least one part.',
+    mode_mixed_short: 'Mixed', emi_no_plan: 'This khata has no installment plan yet.'
   };
   var HI = {
     khatas: 'खाते', reports: 'रिपोर्ट', calculator: 'कैलकुलेटर', settings: 'सेटिंग',
@@ -513,7 +517,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     mode_bank_neft: 'बैंक - NEFT', mode_bank_rtgs: 'बैंक - RTGS', mode_bank_imps: 'बैंक - IMPS',
     emi_bulk: 'किस्त जमा (तारीख की रेंज)', emi_from: 'देय तारीख से', emi_to: 'देय तारीख तक',
     emi_paid_on: 'असल में जमा तारीख', emi_found: 'रेंज में किस्तें', emi_save: 'ये किस्तें जमा करें',
-    emi_none: 'इस रेंज में कोई किस्त बाकी नहीं।', emi_saved: 'किस्तें सेव हो गईं'
+    emi_none: 'इस रेंज में कोई किस्त बाकी नहीं।', emi_saved: 'किस्तें सेव हो गईं',
+    mixed_title: 'भुगतान का बँटवारा', mixed_total: 'कुल बँटवारा',
+    mixed_hint: 'हर हिस्सा भरें। सब हिस्सों का जोड़ राशि के बराबर होना चाहिए।',
+    mixed_mismatch: 'हिस्सों का जोड़ राशि के बराबर नहीं है।', mixed_none: 'कम से कम एक हिस्सा भरें।',
+    mode_mixed_short: 'मिला-जुला', emi_no_plan: 'इस खाते में अभी किस्त का प्लान नहीं है।'
   };
   function t(key) {
     var lang = db && db.settings ? db.settings.lang : 'en';
@@ -773,12 +781,50 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   function payLabel(m) { return m ? t('mode_' + m) : ''; }
-  function payOptions(sel) {
+  var PART_KEYS = ['cash', 'upi_phonepe', 'upi_gpay', 'upi_paytm', 'upi_airtel', 'bank_neft', 'bank_rtgs', 'bank_imps'];
+  function payOptions(sel, noMixed) {
     function o(m) { return '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + esc(t('mode_' + m)) + '</option>'; }
     return o('cash') +
       '<optgroup label="UPI">' + ['upi_phonepe', 'upi_gpay', 'upi_paytm', 'upi_airtel'].map(o).join('') + '</optgroup>' +
       '<optgroup label="' + esc(t('mode_bank')) + '">' + ['bank_neft', 'bank_rtgs', 'bank_imps'].map(o).join('') + '</optgroup>' +
-      o('mixed');
+      (noMixed ? '' : o('mixed'));
+  }
+  function shortMode(m) {
+    if (m === 'mixed') return t('mode_mixed_short');
+    var s = payLabel(m);
+    var i = s.lastIndexOf(' - ');
+    return i >= 0 ? s.slice(i + 3) : s;
+  }
+  function mixedParts(tx) {
+    if (!tx || tx.mode !== 'mixed' || !tx.parts) return '';
+    var bits = PART_KEYS.filter(function (m) { return num(tx.parts[m]) > 0; }).map(function (m) {
+      return shortMode(m) + ' ' + money(tx.parts[m]);
+    });
+    return bits.join(' + ');
+  }
+  function modeText(tx) {
+    if (!tx || !tx.mode) return '';
+    if (tx.mode !== 'mixed') return payLabel(tx.mode);
+    var parts = mixedParts(tx);
+    return parts ? shortMode('mixed') + ': ' + parts : payLabel('mixed');
+  }
+  function mixedBoxHTML() {
+    return '<div class="field" id="mixed-box" style="display:none">' +
+      '<label>' + esc(t('mixed_title')) + '</label>' +
+      '<div class="card" style="padding:4px 12px">' +
+      PART_KEYS.map(function (m) {
+        return '<div class="kv" style="gap:10px;align-items:center"><span style="flex:1;min-width:0;font-size:13.5px">' + esc(payLabel(m)) + '</span>' +
+          '<input class="input" style="width:104px;flex:0 0 104px;text-align:right;padding:7px 9px;font-size:14px" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" data-part="' + m + '" /></div>';
+      }).join('') +
+      '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span>' + esc(t('mixed_total')) + '</span><b id="mixed-total">' + money(0) + '</b></div>' +
+      '</div><p class="hint">' + esc(t('mixed_hint')) + '</p></div>';
+  }
+  function updateMixedTotal() {
+    var out = $('#mixed-total');
+    if (!out) return;
+    var sum = 0;
+    $$('#mixed-box [data-part]').forEach(function (el) { sum += num(el.value); });
+    out.textContent = money(round2(sum));
   }
 
   function emiSchedule(k) {
@@ -928,7 +974,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     return '<div class="txn ' + (isGave ? 'gave' : 'got') + '">' +
       '<div class="tdir">' + (isGave ? icon('arrowUp', 16) : icon('arrowDown', 16)) + '</div>' +
       '<div class="tm"><b>' + esc(isGave ? t('you_gave') : t('you_got')) + (tx.note ? ' \u00B7 ' + esc(tx.note) : '') + '</b>' +
-      '<span>' + fmtDate(tx.date) + (payLabel(tx.mode) ? ' \u00B7 ' + esc(payLabel(tx.mode)) : '') + '</span></div>' +
+      '<span>' + fmtDate(tx.date) + (modeText(tx) ? ' \u00B7 ' + esc(modeText(tx)) : '') + '</span></div>' +
       '<div class="ta ' + (isGave ? 'red' : 'green') + '">' + money(tx.amount) + '</div>' +
       '<button class="del" data-action="del-txn" data-k="' + k.id + '" data-t="' + tx.id + '" aria-label="' + esc(t('delete')) + '">' + icon('trash', 16) + '</button>' +
       '</div>';
@@ -954,7 +1000,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var isGet = s.net >= 0;
     var txns = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     var hasPlan = num(k.installments && k.installments.amount) && num(k.installments && k.installments.count);
-    var inst = (k.type === 'installment' || (k.type === 'none' && hasPlan)) && hasPlan ? installmentInfo(k) : null;
+    var inst = hasPlan ? installmentInfo(k) : null;
+    var canEmi = k.type === 'installment' || hasPlan;
 
     var instCard = '';
     if (inst) {
@@ -1006,7 +1053,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '<button class="action green" data-action="share-text" data-k="' + k.id + '"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</button>') +
       '</div>' +
 
-      (inst && inst.count ? '<button class="btn soft block" style="margin-top:8px" data-nav="#/emi/' + k.id + '">' + icon('calc', 17) + esc(t('emi_bulk')) + '</button>' : '') +
+      (canEmi ? '<button class="btn soft block" style="margin-top:8px" data-nav="#/emi/' + k.id + '">' + icon('calc', 17) + esc(t('emi_bulk')) + '</button>' : '') +
 
       (callBtn ? '<div class="card" style="margin-top:12px;padding:10px 12px;display:flex;align-items:center;gap:10px">' +
         icon('phone', 17) + '<span class="small">' + esc(k.phone) + '</span>' +
@@ -1046,7 +1093,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var inst = d.installments || { amount: '', count: '', every: 'month' };
     var showInterest = d.type === 'simple' || d.type === 'compound';
     var showCompound = d.type === 'compound';
-    var showInst = d.type === 'installment' || d.type === 'none';
+    var showInst = d.type === 'installment';
 
     return topbar() + '<main>' +
       '<div class="page-head"><button class="icon-btn" data-nav="' + (edit ? '#/khata/' + k.id : '#/') + '">' + icon('back') + '</button>' +
@@ -1080,7 +1127,6 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       }).join('') + '</select><p class="hint">' + t('compound_sub') + '</p></div>' +
 
       '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
-      (d.type === 'none' ? '<p class="hint" style="margin:0 0 8px">Optional. Fill it to collect money in EMIs.</p>' : '') +
       '<div class="row-2"><div><label>' + esc(t('installments')) + ' ' + esc(t('amount')) + '</label>' +
       '<input class="input" name="instAmount" type="number" min="0" inputmode="decimal" placeholder="5000" value="' + esc(inst.amount || '') + '" /></div>' +
       '<div><label>' + esc(t('installments')) + '</label>' +
@@ -1113,6 +1159,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="card" style="display:flex;align-items:center;gap:12px">' + avatar(k.name) +
       '<div><div style="font-weight:650">' + esc(k.name) + '</div>' +
       '<div class="small ' + (s.net >= 0 ? 'green' : 'red') + '">' + esc(s.net >= 0 ? t('youll_get') : t('youll_give')) + ' ' + money(Math.abs(s.net)) + '</div></div></div>' +
+      ((k.type === 'installment' || num(k.installments && k.installments.amount)) ? '<button class="btn soft block" style="margin-top:10px" data-nav="#/emi/' + k.id + '">' + icon('calc', 17) + esc(t('emi_bulk')) + '</button>' : '') +
       '<form class="form" id="txn-form" data-k="' + k.id + '" style="margin-top:16px">' +
       '<input type="hidden" name="dir" value="gave" />' +
       '<div class="seg" id="dir-seg">' +
@@ -1125,7 +1172,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="field"><label>' + esc(t('note')) + '</label>' +
       '<input class="input" name="note" maxlength="60" placeholder="Cash / UPI" /></div></div>' +
       '<div class="field"><label>' + esc(t('payment_mode')) + '</label>' +
-      '<select class="input" name="mode">' + payOptions('cash') + '</select></div>' +
+      '<select class="input" name="mode" id="pay-mode">' + payOptions('cash') + '</select></div>' +
+      mixedBoxHTML() +
       '<div class="switch"><div><b>' + esc(t('whatsapp')) + '</b><p>' + esc(t('send')) + '</p></div>' +
       '<button type="button" class="toggle" id="wa-toggle" aria-pressed="false"></button></div>' +
       '<button class="btn primary block" type="submit">' + icon('check', 18) + esc(t('save_txn')) + '</button>' +
@@ -1141,7 +1189,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var head = topbar() + '<main>' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
       '<h1>' + esc(t('emi_bulk')) + '</h1></div>';
-    if (!num(inst.amount) || !pend.length) {
+    if (!num(inst.amount) || !num(inst.count)) {
+      return head + '<div class="empty"><h3>' + esc(t('emi_no_plan')) + '</h3>' +
+        '<button class="btn primary" style="margin-top:12px" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button></div></main>' + navBar('home');
+    }
+    if (!pend.length) {
       return head + '<div class="empty"><h3>' + esc(t('emi_none')) + '</h3></div></main>' + navBar('home');
     }
     var first = pend[0].due;
@@ -1160,7 +1212,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="field"><label>' + esc(t('emi_paid_on')) + '</label>' +
       '<input class="input" type="date" name="paidOn" value="' + todayISO() + '" max="' + todayISO() + '" /></div>' +
       '<div class="field"><label>' + esc(t('payment_mode')) + '</label>' +
-      '<select class="input" name="mode">' + payOptions('cash') + '</select></div>' +
+      '<select class="input" name="mode">' + payOptions('cash', true) + '</select></div>' +
       '<div id="emi-preview">' + emiSummaryHTML(k, first, to) + '</div>' +
       '<button class="btn primary block" type="submit" style="margin-top:14px">' + icon('check', 18) + esc(t('emi_save')) + '</button>' +
       '</form></main>' + navBar('home');
@@ -1376,7 +1428,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function khataStatement(k, s) {
     var rows = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) {
       return '<tr><td>' + fmtDate(x.date) + '</td><td>' + (x.dir === 'gave' ? t('you_gave') : t('you_got')) + '</td>' +
-        '<td>' + esc(x.note || '') + '</td><td>' + esc(payLabel(x.mode)) + '</td>' +
+        '<td>' + esc(x.note || '') + '</td><td>' + esc(modeText(x)) + '</td>' +
         '<td class="r">' + (x.dir === 'gave' ? money(x.amount) : '') + '</td>' +
         '<td class="r">' + (x.dir === 'got' ? money(x.amount) : '') + '</td></tr>';
     }).join('');
@@ -1537,7 +1589,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var interest = tp === 'simple' || tp === 'compound';
       $$('.terms-interest', form).forEach(function (x) { x.style.display = interest ? 'block' : 'none'; });
       $$('.terms-compound', form).forEach(function (x) { x.style.display = tp === 'compound' ? 'block' : 'none'; });
-      $$('.terms-installment', form).forEach(function (x) { x.style.display = (tp === 'installment' || tp === 'none') ? 'block' : 'none'; });
+      $$('.terms-installment', form).forEach(function (x) { x.style.display = tp === 'installment' ? 'block' : 'none'; });
       $$('.terms-date', form).forEach(function (x) { x.style.display = tp === 'none' ? 'none' : 'block'; });
       return;
     }
@@ -1607,10 +1659,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if (a === 'export-csv') {
       if (!db.khatas.length) { toast(t('no_data')); return; }
-      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode']];
+      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split']];
       db.khatas.forEach(function (kk) {
         (kk.txns || []).forEach(function (x) {
-          out.push([kk.name, kk.type, x.date, x.dir, x.amount, (x.note || '').replace(/"/g, "'"), (x.mode || '')]);
+          out.push([kk.name, kk.type, x.date, x.dir, x.amount, (x.note || '').replace(/"/g, "'"), (x.mode || ''), mixedParts(x)]);
         });
       });
       var csv = out.map(function (r) { return r.map(function (v) { return '"' + v + '"'; }).join(','); }).join('\n');
@@ -1654,6 +1706,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       if (ek && pv) pv.innerHTML = emiSummaryHTML(ek, ef.querySelector('[name="from"]').value, ef.querySelector('[name="to"]').value);
       return;
     }
+    var msel = closest(e.target, '#pay-mode');
+    if (msel) {
+      var mbox = $('#mixed-box');
+      if (mbox) mbox.style.display = msel.value === 'mixed' ? 'block' : 'none';
+      updateMixedTotal();
+      return;
+    }
     var restore = closest(e.target, '[data-action="restore"]');
     if (restore && restore.files && restore.files[0]) {
       var file = restore.files[0];
@@ -1671,6 +1730,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   });
 
   document.addEventListener('input', function (e) {
+    if (e.target.getAttribute && e.target.getAttribute('data-part')) { updateMixedTotal(); return; }
     if (e.target.id === 'q') {
       state.query = e.target.value;
       var pos = e.target.selectionStart;
@@ -1703,11 +1763,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       k.rate = (type === 'none' || type === 'installment') ? 0 : num(fd.get('rate'));
       k.ratePeriod = String(fd.get('ratePeriod') || 'month');
       k.compoundEvery = String(fd.get('compoundEvery') || 'month');
-      k.installments = {
+      k.installments = type === 'installment' ? {
         amount: num(fd.get('instAmount')),
         count: Math.max(0, Math.round(num(fd.get('instCount')))),
         every: String(fd.get('instEvery') || 'month')
-      };
+      } : { amount: 0, count: 0, every: 'month' };
       k.startDate = String(fd.get('startDate') || todayISO());
       k.note = String(fd.get('note') || '').trim();
       save();
@@ -1724,15 +1784,30 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var amount = num(new FormData(f).get('amount'));
       if (amount <= 0) { toast(t('amount')); return; }
       var fdd = new FormData(f);
+      var payMode = String(fdd.get('mode') || 'cash');
+      var parts = null;
+      if (payMode === 'mixed') {
+        var boxEl = $('#mixed-box');
+        var pSum = 0, anyPart = false;
+        parts = {};
+        PART_KEYS.forEach(function (m) {
+          var el = boxEl ? boxEl.querySelector('[data-part="' + m + '"]') : null;
+          var v = el ? num(el.value) : 0;
+          if (v > 0) { parts[m] = round2(v); pSum += v; anyPart = true; }
+        });
+        if (!anyPart) { toast(t('mixed_none')); return; }
+        if (Math.abs(round2(pSum) - round2(amount)) > 0.009) { toast(t('mixed_mismatch')); return; }
+      }
       var tx = {
         id: uid(),
         dir: String(fdd.get('dir') || 'gave'),
         amount: round2(amount),
         date: String(fdd.get('date') || todayISO()),
         note: String(fdd.get('note') || '').trim(),
-        mode: String(fdd.get('mode') || 'cash'),
+        mode: payMode,
         interest: 0
       };
+      if (parts) tx.parts = parts;
       kk.txns.push(tx);
       save();
       var wantWA = $('#wa-toggle') && $('#wa-toggle').classList.contains('on');
