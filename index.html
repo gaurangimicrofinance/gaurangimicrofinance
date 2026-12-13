@@ -353,6 +353,37 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 @media (max-width:380px){
   .hero-net{font-size:27px}
 }
+.detail-stats.recovery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.recovery span{font-size:11.5px;text-transform:none;letter-spacing:0}
+.recovery b{display:block;margin-top:3px;overflow-wrap:anywhere;font-size:16px}
+.recovery div:nth-last-child(-n+2){background:#fff;color:#064b7c}
+.emi-row:has(input[data-pick]:checked){border-color:#48a880;background:#f2fcf7}
+.emi-row [data-paid]{max-width:100%;min-width:0}
+.stmt.repayment{max-width:none;padding:0;color:#18374f;font:11px/1.32 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.repayment .sh{margin-bottom:8px;padding-bottom:7px}
+.repayment .identity{font-size:12px;overflow-wrap:anywhere}
+.repayment .identity b{font-size:15px;margin-right:10px}
+.repayment .figures{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #b7cada;margin:10px 0;border-radius:6px;overflow:hidden}
+.figures div{padding:6px 9px;background:#f0f6fc}
+.figures div:nth-child(n+5){background:white;border-top:1px solid #c9d8e6}
+.figures span{display:block;font-size:10px;color:#415e73}
+.figures b{font-size:14px}
+.schedule-title{display:flex;justify-content:space-between;padding:4px 0}
+.repayment table{table-layout:fixed;font-size:10.5px}
+.repayment thead{display:table-header-group}
+.repayment th,.repayment td{padding:4px 4px;overflow-wrap:anywhere;vertical-align:top}
+.repayment th{color:#073e68;border-bottom:2px solid #2578a8;background:#deedf8;vertical-align:middle}
+.repayment th.sheet-id{font-weight:normal;font-size:10px;color:#445e77;background:white;border-bottom:1px solid #bfd0de}
+.repayment tr:nth-child(even){background:#f6f9fc}
+.repayment td:first-child{font-weight:bold;color:#405f78}
+.repayment .done{color:#116548}
+.repayment .late{color:#992f21;font-weight:bold}
+.repayment .grand td{background:#deedf8;border-top:2px solid #2578a8;font-weight:bold}
+@media print{
+  .repayment{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .repayment .schedule-title,.repayment .sh{break-after:avoid}
+  .repayment tr{page-break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -702,7 +733,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       }
       const active=k.startDate<=asOf, paid=round2(sign===1?taken:given);
       const net=active?round2(k.instTotal-paid):0, principal=active?Math.max(0,round2(k.instDisbursed-paid)):0;
-      return {net:sign*net,principal:sign*principal,interest:sign*round2(net-principal),given:round2(given),taken:round2(taken),lastDate,buckets:[],accrued:0};
+      return {net:sign*net,principal:sign*principal,interest:sign*round2(Math.max(0,paid-k.instDisbursed)),
+        principalRecovered:round2(Math.min(paid,k.instDisbursed)),repaid:paid,given:round2(given),taken:round2(taken),lastDate,buckets:[],accrued:0};
     }
     var start = k.startDate || (txns[0] && txns[0].date) || asOf;
     if (txns.length && txns[0].date < start) start = txns[0].date;
@@ -768,18 +800,51 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     return { get: round2(get), give: round2(give), net: round2(get - give), interest: round2(interest) };
   }
 
+  // Work in paise. Reserve explicitly numbered payments before allocating
+  // unnumbered receipts to the earliest open installments.
   function installmentInfo(k) {
-    var inst = k.installments || { amount: 0, count: 0, every: 'month' };
-    var per = PERIOD_DAYS[inst.every] || 30;
-    var total = k.planVersion?k.instTotal:round2(num(inst.amount)*num(inst.count));
-    var s = computeKhata(k);
-    /* a loan you took is repaid with "gave"; a loan you gave is repaid with "got" */
-    var flow = k.loanDir === 'got' ? s.given : s.taken;
-    var paid = Math.min(total, Math.max(0, flow));
-    var paidCount=paid>=total?num(inst.count):num(inst.amount)?Math.min(inst.count-1,Math.floor(Math.round(paid*100)/Math.round(inst.amount*100))):0;
-    var nextDue = '';
-    if (inst.count && paidCount < inst.count) nextDue = addDays(k.startDate || todayISO(), (paidCount + 1) * per);
-    return { total: total, paid: paid, remaining: round2(Math.max(0,total-paid)), paidCount: paidCount, count: num(inst.count), nextDue: nextDue, every: inst.every, amount: num(inst.amount) };
+    const inst=k.installments||{}, count=num(inst.count), amount=num(inst.amount);
+    const total=k.planVersion?k.instTotal:round2(amount*count), today=todayISO();
+    const every=inst.every, step=PERIOD_DAYS[every]||30, start=k.startDate||today;
+    const cents=x=>Math.round(num(x)*100), regular=cents(amount);
+    const scheduled=n=>n===count?cents(total)-(count-1)*regular:regular;
+    const due=n=>addDays(start,n*step);
+    const paidBy=new Map(), other=[];
+    let paid=0,paidCount=0,first=1;
+    function apply(n,x,left){
+      const row=paidBy.get(n)||{sum:0,parts:[]};
+      const part=Math.min(left,scheduled(n)-row.sum);
+      if(part>0){
+        row.parts.push({x,part}); row.sum+=part; paid+=part;
+        paidBy.set(n,row);
+        if(row.sum===scheduled(n))paidCount++;
+      }
+      return left-Math.max(0,part);
+    }
+    const receipts=(k.txns||[]).filter(x=>x.date<=today && x.dir===(k.loanDir==='got'?'gave':'got'))
+      .sort((x,y)=>x.date.localeCompare(y.date));
+    for(const x of receipts){
+      const old=/^EMI (\d+) · due /.exec(x.note||'');
+      const n=Number(x.emiNo||(old&&old[1]));
+      let left=cents(x.amount);
+      if(Number.isInteger(n)&&n>=1&&n<=count)left=apply(n,x,left);
+      if(left>0)other.push({x,left});
+    }
+    function advance(){while(first<=count && (paidBy.get(first)?.sum||0)>=scheduled(first))first++;}
+    advance();
+    for(let {x,left} of other){
+      while(first<=count && left>0){left=apply(first,x,left);advance();}
+    }
+    function row(n){
+      const r=paidBy.get(n)||{sum:0,parts:[]};
+      const value=scheduled(n);
+      return {n,due:due(n),value:value/100,paid:r.sum/100,amt:(value-r.sum)/100,parts:r.parts};
+    }
+    const matured=Math.max(0,Math.min(count,Math.floor(daysBetween(start,today)/step)));
+    let dueNow=matured===count?cents(total):regular*matured;
+    for(const [n,r] of paidBy)if(n<=matured)dueNow-=r.sum;
+    return {total,paid:paid/100,remaining:(cents(total)-paid)/100,paidCount,count,first,
+      nextDue:first<=count?due(first):'',every,amount,row,dueNow:dueNow/100};
   }
   function blankPlan() { return { amount: 0, count: 0, every: 'month' }; }
   function hasEmiPlan(k) {
@@ -897,18 +962,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     out.textContent = money(round2(sum));
   }
 
-  function emiSchedule(k,from) {
-    var inst = k.installments || {};
-    var per = PERIOD_DAYS[inst.every] || 30;
-    var out = [], n = Math.round(num(inst.count));
-    for (var i = from+1; i <= Math.min(n,from+100); i++) out.push({ n: i, due: addDays(k.startDate || todayISO(), i * per) });
-    return out;
-  }
-  function pendingEmis(k) {
-
-    var info=installmentInfo(k), paid=info.paidCount;
-    return emiSchedule(k,paid).map(e=>({...e,amt:round2((e.n===info.count?info.total:e.n*info.amount)-Math.max(info.paid,round2((e.n-1)*info.amount)))}));
-
+  function pendingEmis(k){
+    const info=installmentInfo(k), rows=[];
+    for(let n=info.first;n<=info.count && rows.length<100;n++){
+      const e=info.row(n);
+      if(e.amt>0)rows.push(e);
+    }
+    return rows;
   }
   /* day / month / year lists, as in the original app's paid-date picker */
   function dateSelects(iso) {
@@ -1161,6 +1221,19 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<table class="tbl"><thead><tr><th>' + esc(t('month')) + '</th><th class="r">' + esc(t('opening')) + '</th><th class="r">' + esc(t('interest')) + '</th><th class="r">' + esc(t('changes')) + '</th><th class="r">' + esc(t('closing')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></details>';
   }
 
+  function recoveryStats(k,s){
+    const borrowed=k.loanDir==='got';
+    const data=[
+      [borrowed?'Net received':'Net disbursement',k.instDisbursed],
+      [borrowed?'Total repaid':'Total collected',s.repaid],
+      [borrowed?'Principal repaid':'Principal recovered',s.principalRecovered],
+      [borrowed?'Interest paid':'Interest recovered',Math.abs(s.interest)],
+      ['Due without interest',Math.abs(s.principal)],
+      ['Due with interest',Math.abs(s.net)]
+    ];
+    return '<div class="detail-stats recovery">'+data.map(([label,v])=>
+      '<div><span>'+label+'</span><b>'+(db.settings.hide?'••••':money(v))+'</b></div>').join('')+'</div>';
+  }
   function detailView(id) {
     var k = db.khatas.filter(function (x) { return x.id === id; })[0];
     if (!k) { location.hash = '#/'; return ''; }
@@ -1178,7 +1251,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '<div class="kv"><span>' + esc(t('loan_direction')) + '</span><b>' + esc(k.loanDir === 'got' ? t('loan_taken') : t('loan_given')) + '</b></div>' +
         (num(k.loanAmount) ? '<div class="kv"><span>' + esc(t('loan_amount')) + '</span><b>' + money(k.loanAmount) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('rate')) + '</span><b>' + Number(k.instRate) + '% ' + esc(t('per_' + (k.instRatePeriod || 'month'))) + '</b></div>' : '') +
-        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('interest')) + '</span><b>' + money(k.instInterest) + '</b></div>' : '') +
+        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + 'Contracted interest' + '</span><b>' + money(k.instInterest) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('int_when')) + '</span><b>' + esc(k.interestWhen === 'first' ? t('int_first') : t('int_later')) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('net_amount')) + '</span><b>' + money(k.instDisbursed) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('total_payable')) + '</span><b>' + money(k.instTotal) + '</b></div>' : '') +
@@ -1186,7 +1259,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '<div class="kv"><span>Frequency</span><b>'+esc(t('per_'+inst.every))+'</b></div>'+
         (k.planVersion&&k.instRatePeriod!=='term'?'<div class="kv"><span>Charge periods</span><b>'+esc(k.instUnits)+'</b></div>':'')+
         (k.planVersion&&k.installments.finalEmi!==inst.amount?'<div class="kv"><span>Last EMI</span><b>'+money(k.installments.finalEmi)+'</b></div>':'')+
-        '<div class="kv"><span>Remaining</span><b>'+money(inst.remaining)+'</b></div>'+
+        '<div class="kv"><span>Installments left</span><b>'+(inst.count-inst.paidCount)+'</b></div>'+
+        '<div class="kv"><span>Unpaid through today</span><b>'+money(inst.dueNow)+'</b></div>'+
+        '<div class="kv"><span>Outstanding balance</span><b>'+money(inst.remaining)+'</b></div>'+
         '<div class="progress"><i style="width:' + pct + '%"></i></div>' +
         '<div class="kv small"><span>' + esc(t('paid')) + ' ' + inst.paidCount + '/' + inst.count + '</span><span>' + money(inst.paid) + ' / ' + money(inst.total) + '</span></div>' +
         (inst.nextDue ? '<div class="kv"><span>' + esc(t('next_due')) + '</span><b>' + fmtDate(inst.nextDue) + '</b></div>' : '') +
@@ -1218,11 +1293,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div style="font-size:11.5px;opacity:.85">' + esc(typeLabel(k.type)) + (num(k.rate) ? ' \u00B7 ' + esc(rateLabel(k)) : '') + '</div></div></div>' +
       '<div class="cap" style="margin-top:14px">' + esc(review(k)?'Review old loan':Math.abs(s.net) < 0.005 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
       '<div class="amt">' + money(Math.abs(s.net)) + '</div>' +
-      '<div class="detail-stats' + (k.type === 'none' ? ' single' : '') + '">' +
+      (k.planVersion?recoveryStats(k,s):'<div class="detail-stats' + (k.type === 'none' ? ' single' : '') + '">' +
       '<div><span>' + esc(t('principal')) + '</span><b>' + money(s.principal) + '</b></div>' +
       (k.type === 'none' ? '' :
       '<div><span>' + esc(t('interest')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022' : money(s.interest)) + '</b></div>') +
-      '</div></section>' +
+      '</div>')+'</section>' +
 
       '<div class="actions">' +
       '<button class="action green" data-nav="#/tx/' + k.id + '"><span class="ai">' + icon('plus', 18) + '</span>' + esc(t('add_transaction')) + '</button>' +
@@ -1403,7 +1478,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="mini-label">' + esc(t('fixed_due')) + '</div>' +
       '<div class="due-box">' + esc(fmtDate(e.due)) + '</div>' +
       '<div class="mini-label" style="margin-top:8px">' + esc(t('actual_paid_date')) + '</div>' +
-      '<div class="row-3">' + dateSelects(todayISO()) + '</div>' +
+      '<input type="date" class="input" aria-label="Actual paid date for EMI '+e.n+'" data-paid value="'+esc(e.due)+'">' +
       '<div class="mini-label" style="margin-top:8px">' + esc(t('payment_mode')) + '</div>' +
       '<select class="input" data-f="mode">' + payOptions('cash', true) + '</select></div></div>';
   }
@@ -1427,8 +1502,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="card" style="padding:12px 14px">' +
       '<div class="small muted">' + esc(t('customer')) + '</div>' +
       '<div style="font-weight:700;font-size:15.5px">' + esc(k.name) + '</div>' +
-      '<p class="hint" style="margin-top:7px">' + esc(t('bulk_emi_note')) + ' Start with the first unpaid EMI.' + (inst.count-installmentInfo(k).paidCount>100?' Showing the next 100.':'') + '</p></div>' +
+      '<p class="hint" style="margin-top:7px">' + 'Tick the last EMI collected to select all earlier unpaid EMIs. Adjust each payment date and mode as needed.' + (inst.count-installmentInfo(k).paidCount>100?' Showing the next 100.':'') + '</p></div>' +
       '<div class="emi-list" id="emi-rows">' + pend.slice(0,100).map(function (e) { return emiRowHTML(e, e.amt); }).join('') + '</div>' +
+      '<button type="button" class="btn soft block sm" style="margin-top:8px" data-action="paid-today">Set selected payment dates to today</button>'+
       '<div class="emi-sum" id="emi-sum"><span>' + esc(t('no_emi_selected')) + '</span></div>' +
       '<button class="btn primary block" style="margin-top:12px" data-action="save-collection" data-k="' + k.id + '">' + icon('check', 18) + esc(t('save_collection')) + '</button>' +
       '</main>' + navBar('home');
@@ -1661,12 +1737,56 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var lines = [];
     lines.push(k.name + ' - ' + (db.settings.business || 'ByajKhata'));
     lines.push((Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': ' + money(Math.abs(s.net)));
+    if(k.planVersion){
+      lines.push('Principal outstanding: '+money(Math.abs(s.principal)));
+      lines.push((k.loanDir==='got'?'Interest paid: ':'Interest recovered: ')+money(Math.abs(s.interest)));
+      lines.push('Unpaid through today: '+money(installmentInfo(k).dueNow));
+      return lines.join('\n');
+    }
     lines.push(t('principal') + ': ' + money(s.principal));
     if (s.interest) lines.push(t('interest') + ': ' + money(s.interest));
     return lines.join('\n');
   }
 
+  function repaymentStatement(k,s){
+    const info=installmentInfo(k), now=todayISO(), borrowed=k.loanDir==='got';
+    const freq={day:'Daily',week:'Weekly',month:'Monthly (30 days)'}[info.every]||info.every;
+    const metric=(label,value)=>'<div><span>'+label+'</span><b>'+esc(value)+'</b></div>';
+    const m=v=>esc(money(v));
+    const rows=[];
+    for(let n=1;n<=info.count;n++){
+      const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
+      const last=parts.length?parts[parts.length-1].x.date:'';
+      const status=!e.amt?(last>e.due?'Paid late':last<e.due?'Paid early':'Paid'):
+        (e.paid?'Partial':'')+(e.paid?' · ':'')+(e.due<now?'Overdue':e.due===now?'Due today':'Upcoming');
+      const lines=fn=>parts.map(fn).join('<br>')||'—';
+      const mode=({x})=>esc(x.mode==='mixed'?mixedKeys(x).map(shortMode).join(' + ')||'Mixed':
+        x.mode?shortMode(x.mode):x.note==='Settlement'?'Settlement':'—');
+      rows.push('<tr data-installment="'+n+'"><td>'+n+'</td><td>'+fmtDate(e.due)+'</td>'+
+        '<td class="r">'+m(e.value)+'</td><td>'+lines(({x})=>fmtDate(x.date))+'</td>'+
+        '<td class="r">'+lines(({part})=>m(part/100))+'</td><td>'+lines(mode)+'</td>'+
+        '<td class="r">'+m(e.amt)+'</td><td class="'+(!e.amt?'done':e.due<now?'late':'')+'">'+status+'</td></tr>');
+    }
+    return '<article class="stmt repayment"><div class="sh"><div><h1>'+esc(db.settings.business||'ByajKhata')+
+      '</h1><strong>Installment statement</strong></div><div class="r">'+(borrowed?'Loan taken':'Loan given')+
+      '<br>As of '+fmtDate(now)+'</div></div>'+
+      '<div class="identity"><b>'+esc(k.name)+'</b> '+esc(k.phone||'')+' &nbsp; · &nbsp; Start '+fmtDate(k.startDate)+
+      ' &nbsp; · &nbsp; '+esc(freq)+' &nbsp; · &nbsp; '+info.count+' installments</div>'+
+      '<div class="figures">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Net received':'Net disbursed',money(k.instDisbursed))+
+      metric('Contracted interest',money(k.instInterest))+metric('Total repayment',money(info.total))+
+      metric(borrowed?'Total repaid':'Total collected',money(info.paid))+metric(borrowed?'Interest paid':'Interest recovered',money(Math.abs(s.interest)))+
+      metric('Due without interest',money(Math.abs(s.principal)))+metric('Due with interest',money(info.remaining))+'</div>'+
+      '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(info.count-info.paidCount)+' remaining</b>'+
+      '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span><span>Next unpaid EMI <b>'+(fmtDate(info.nextDue)||'—')+'</b></span></div>'+
+      '<table><colgroup>'+[5,14,12,14,12,16,12,15].map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
+      '<thead><tr><th colspan="8" class="sheet-id">'+esc(k.name)+' &nbsp; · &nbsp; '+fmtDate(k.startDate)+' &nbsp; · &nbsp; '+info.count+' installments &nbsp; · &nbsp; As of '+fmtDate(now)+'</th></tr><tr><th>No.</th><th>Due date</th><th class="r">EMI</th><th>Actual paid date</th><th class="r">'+(borrowed?'Paid':'Received')+
+      '</th><th>Payment mode</th><th class="r">Unpaid</th><th>Status</th></tr></thead><tbody>'+rows.join('')+
+      '<tr class="grand"><td colspan="2">Total</td><td class="r">'+m(info.total)+'</td><td></td><td class="r">'+m(info.paid)+
+      '</td><td></td><td class="r">'+m(info.remaining)+'</td><td>'+info.count+' EMIs</td></tr></tbody></table>'+
+      '<p>Unpaid amounts include future installments. Payments reduce principal first. Only the excess is counted as interest.</p></article>';
+  }
   function khataStatement(k, s) {
+    if(k.type==='installment' && hasEmiPlan(k))return repaymentStatement(k,s);
     var rows = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) {
       return '<tr><td>' + fmtDate(x.date) + '</td><td>' + (x.dir === 'gave' ? t('you_gave') : t('you_got')) + '</td>' +
         '<td>' + esc(x.note || '') + '</td><td>' + modeCell(x) + '</td>' +
@@ -1687,6 +1807,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
       (k.type === 'none' ? '' : '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>') +
       '<div>' + esc(Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
+      '<p>For installment accounts, principal is the unpaid principal and interest is the amount already recovered or paid. The balance includes all unpaid installments.</p>'+
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
 
@@ -1695,7 +1816,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var rows = db.khatas.map(function (k) {
       var s = computeKhata(k);
       return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r">' + money(s.principal) + '</td>' +
-        '<td class="r">' + (k.type === 'none' || !s.interest ? '-' : money(s.interest)) + '</td><td class="r">' + money(s.net) + '</td></tr>';
+        '<td class="r">' + (k.type === 'none' || (!k.planVersion && !s.interest) ? '-' : money(s.interest)) + '</td><td class="r">' + money(s.net) + '</td></tr>';
     }).join('');
     return '<div class="stmt"><div class="sh"><div><h1>' + esc(db.settings.business || 'ByajKhata') + '</h1>' +
       '<div style="font-size:10px;color:#555">' + esc(t('all_khatas')) + '</div></div>' +
@@ -1706,6 +1827,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<table><thead><tr><th>' + esc(t('name')) + '</th><th>' + esc(t('khata_types')) + '</th>' +
       '<th class="r">' + esc(t('principal')) + '</th><th class="r">' + esc(t('interest')) + '</th>' +
       '<th class="r">' + esc(t('total_balance')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p>For installment accounts, principal is the unpaid principal and interest is the amount already recovered or paid. The balance includes all unpaid installments.</p>'+
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
 
@@ -1893,26 +2015,33 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       if (closest(e.target, '.sheet')) return;
       state.sheet = null; state.reminderFor = null; renderModal(); return;
     }
+    if(a==='print'&&k&&review(k))return toast('Review and save this old plan in Edit before printing.');
     if (a === 'print' && k) { state.sheet = null; renderModal(); doPrint(khataStatement(k, computeKhata(k))); return; }
+    if(a==='paid-today'){
+      const selected=$$('#emi-rows [data-pick]:checked');
+      if(!selected.length)return toast(t('emi_pick_none'));
+      selected.forEach(box=>$('[data-paid]',box.closest('[data-emi-row]')).value=todayISO());
+      return;
+    }
     if (a === 'save-collection' && k) {
       var rows = $$('#emi-rows [data-emi-row]').filter(function (r) { return $('[data-pick]', r).checked; });
       if (!rows.length) { toast(t('emi_pick_none')); return; }
       var badDate = false, futureDate = false, picked = [];
       rows.forEach(function (r) {
-        var dt = readDateSelects(r);
+        var dt = $('[data-paid]',r).value;
         if (!dt) badDate = true;
         else if (dt > todayISO()) futureDate = true;
         else picked.push({ r: r, date: dt });
       });
       if (badDate) { toast(t('date_invalid')); return; }
-      if (futureDate) { toast(t('date_future')); return; }
+      if (futureDate) { toast('Change future payment dates to the actual date received.'); return; }
       var pending=pendingEmis(k);
       if(review(k))return toast('Review and save the plan in Edit first.');
       if(picked.some((x,j)=>!pending[j]||+x.r.dataset.n!==pending[j].n||x.date<k.startDate))return toast('Select consecutive EMIs from the first unpaid one. Check dates.');
       picked.forEach(function (x,j) {
         var r = x.r, n = num(r.getAttribute('data-n')), due = r.getAttribute('data-due');
         k.txns.push({
-          id: uid(), dir: k.loanDir === 'got' ? 'gave' : 'got', amount: pending[j].amt, date: x.date,
+          id: uid(), dir: k.loanDir === 'got' ? 'gave' : 'got', amount: pending[j].amt, date: x.date, emiNo:n,
           mode: $('[data-f="mode"]', r).value, note: 'EMI ' + n + ' \u00B7 due ' + fmtDate(due), interest: 0
         });
       });
@@ -1993,7 +2122,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   document.addEventListener('change', function (e) {
     var cur = closest(e.target, '[data-currency]');
     if (cur) { db.settings.currency = cur.value; save(); render(); return; }
-    if (closest(e.target, '[data-pick]')) { updateEmiSummary(); return; }
+    const pick=closest(e.target,'[data-pick]');
+    if(pick){
+      const boxes=$$('#emi-rows [data-pick]'),pos=boxes.indexOf(pick);
+      boxes.forEach((b,i)=>{if(pick.checked?i<pos:i>pos)b.checked=pick.checked;});
+      updateEmiSummary(); return;
+    }
     var msel = closest(e.target, '#pay-mode');
     if (msel) {
       var mbox = $('#mixed-box');
