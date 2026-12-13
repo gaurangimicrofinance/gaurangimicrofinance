@@ -231,6 +231,7 @@ textarea.input{resize:vertical;min-height:64px}
 .detail-stats div{flex:1;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);border-radius:11px;padding:8px 10px}
 .detail-stats span{display:block;font-size:10.5px;text-transform:uppercase;opacity:.85;font-weight:600;letter-spacing:.3px}
 .detail-stats b{font-size:14px;font-variant-numeric:tabular-nums}
+.detail-stats.single div{flex:0 0 100%}
 .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
 .action{background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px 4px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;font-weight:650;color:var(--ink-2)}
 .action .ai{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--blue-l);color:var(--blue)}
@@ -450,7 +451,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     sort_recent: 'Recent first', sort_amount: 'Big amount first', sort_name: 'Name A-Z',
     rate_period: 'Rate period', unit: 'Unit',
     type_none: 'No byaj', type_simple: 'Simple', type_compound: 'Compound', type_installment: 'Installment',
-    sync_note: 'All data is saved in this browser only. Take a backup file to keep it safe.'
+    sync_note: 'All data is saved in this browser only. Take a backup file to keep it safe.',
+    payment_mode: 'Payment mode', mode_label: 'Mode', call: 'Call',
+    mode_cash: 'Cash', mode_mixed: 'Mixed payment (cash + online)', mode_bank: 'Bank transfer',
+    mode_upi_phonepe: 'UPI - PhonePe', mode_upi_gpay: 'UPI - Google Pay',
+    mode_upi_paytm: 'UPI - Paytm', mode_upi_airtel: 'UPI - Airtel Payments Bank',
+    mode_bank_neft: 'Bank - NEFT', mode_bank_rtgs: 'Bank - RTGS', mode_bank_imps: 'Bank - IMPS',
+    emi_bulk: 'EMI deposit (date range)', emi_from: 'Due date from', emi_to: 'Due date to',
+    emi_paid_on: 'Actual paid date', emi_found: 'EMIs in range', emi_save: 'Deposit these EMIs',
+    emi_none: 'No pending EMI in this range.', emi_saved: 'EMIs saved'
   };
   var HI = {
     khatas: 'खाते', reports: 'रिपोर्ट', calculator: 'कैलकुलेटर', settings: 'सेटिंग',
@@ -496,7 +505,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     sort_recent: 'नए पहले', sort_amount: 'बड़ी राशि पहले', sort_name: 'नाम A-Z',
     rate_period: 'ब्याज अवधि', unit: 'इकाई',
     type_none: 'बिना ब्याज', type_simple: 'साधारण', type_compound: 'चक्रवृद्धि', type_installment: 'किस्त',
-    sync_note: 'सारा डेटा इसी ब्राउज़र में सेव है। बैकअप फाइल जरूर रखें।'
+    sync_note: 'सारा डेटा इसी ब्राउज़र में सेव है। बैकअप फाइल जरूर रखें।',
+    payment_mode: 'भुगतान का तरीका', mode_label: 'तरीका', call: 'कॉल करें',
+    mode_cash: 'नकद', mode_mixed: 'मिला-जुला भुगतान (नकद + ऑनलाइन)', mode_bank: 'बैंक ट्रांसफर',
+    mode_upi_phonepe: 'UPI - PhonePe', mode_upi_gpay: 'UPI - Google Pay',
+    mode_upi_paytm: 'UPI - Paytm', mode_upi_airtel: 'UPI - Airtel Payments Bank',
+    mode_bank_neft: 'बैंक - NEFT', mode_bank_rtgs: 'बैंक - RTGS', mode_bank_imps: 'बैंक - IMPS',
+    emi_bulk: 'किस्त जमा (तारीख की रेंज)', emi_from: 'देय तारीख से', emi_to: 'देय तारीख तक',
+    emi_paid_on: 'असल में जमा तारीख', emi_found: 'रेंज में किस्तें', emi_save: 'ये किस्तें जमा करें',
+    emi_none: 'इस रेंज में कोई किस्त बाकी नहीं।', emi_saved: 'किस्तें सेव हो गईं'
   };
   function t(key) {
     var lang = db && db.settings ? db.settings.lang : 'en';
@@ -755,6 +772,41 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     return num(k.rate) + '% ' + t(map[p] || 'per_month');
   }
 
+  function payLabel(m) { return m ? t('mode_' + m) : ''; }
+  function payOptions(sel) {
+    function o(m) { return '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + esc(t('mode_' + m)) + '</option>'; }
+    return o('cash') +
+      '<optgroup label="UPI">' + ['upi_phonepe', 'upi_gpay', 'upi_paytm', 'upi_airtel'].map(o).join('') + '</optgroup>' +
+      '<optgroup label="' + esc(t('mode_bank')) + '">' + ['bank_neft', 'bank_rtgs', 'bank_imps'].map(o).join('') + '</optgroup>' +
+      o('mixed');
+  }
+
+  function emiSchedule(k) {
+    var inst = k.installments || {};
+    var per = PERIOD_DAYS[inst.every] || 30;
+    var out = [], n = Math.round(num(inst.count));
+    for (var i = 1; i <= n; i++) out.push({ n: i, due: addDays(k.startDate || todayISO(), i * per) });
+    return out;
+  }
+  function pendingEmis(k) {
+    var all = emiSchedule(k);
+    var paid = Math.min(installmentInfo(k).paidCount, all.length);
+    return all.slice(paid);
+  }
+  function emiInRange(k, from, to) {
+    return pendingEmis(k).filter(function (e) { return e.due >= from && e.due <= to; });
+  }
+  function emiSummaryHTML(k, from, to) {
+    var list = emiInRange(k, from, to);
+    var amt = num(k.installments && k.installments.amount);
+    if (!list.length) return '<p class="small muted" style="margin:12px 0">' + esc(t('emi_none')) + '</p>';
+    return '<div class="card" style="padding:10px 12px;margin-top:12px">' +
+      list.map(function (e) {
+        return '<div class="kv small"><span>EMI ' + e.n + ' \u00B7 ' + esc(fmtDate(e.due)) + '</span><b>' + money(amt) + '</b></div>';
+      }).join('') +
+      '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span>' + esc(t('emi_found')) + ': ' + list.length + '</span><b>' + money(amt * list.length) + '</b></div></div>';
+  }
+
   /* ---------- shell ---------- */
   function topbar() {
     var due = dueReminderCount();
@@ -876,7 +928,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     return '<div class="txn ' + (isGave ? 'gave' : 'got') + '">' +
       '<div class="tdir">' + (isGave ? icon('arrowUp', 16) : icon('arrowDown', 16)) + '</div>' +
       '<div class="tm"><b>' + esc(isGave ? t('you_gave') : t('you_got')) + (tx.note ? ' \u00B7 ' + esc(tx.note) : '') + '</b>' +
-      '<span>' + fmtDate(tx.date) + '</span></div>' +
+      '<span>' + fmtDate(tx.date) + (payLabel(tx.mode) ? ' \u00B7 ' + esc(payLabel(tx.mode)) : '') + '</span></div>' +
       '<div class="ta ' + (isGave ? 'red' : 'green') + '">' + money(tx.amount) + '</div>' +
       '<button class="del" data-action="del-txn" data-k="' + k.id + '" data-t="' + tx.id + '" aria-label="' + esc(t('delete')) + '">' + icon('trash', 16) + '</button>' +
       '</div>';
@@ -901,7 +953,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var s = computeKhata(k);
     var isGet = s.net >= 0;
     var txns = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    var inst = k.type === 'installment' ? installmentInfo(k) : null;
+    var hasPlan = num(k.installments && k.installments.amount) && num(k.installments && k.installments.count);
+    var inst = (k.type === 'installment' || (k.type === 'none' && hasPlan)) && hasPlan ? installmentInfo(k) : null;
 
     var instCard = '';
     if (inst) {
@@ -939,9 +992,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div style="font-size:11.5px;opacity:.85">' + esc(typeLabel(k.type)) + (num(k.rate) ? ' \u00B7 ' + esc(rateLabel(k)) : '') + '</div></div></div>' +
       '<div class="cap" style="margin-top:14px">' + esc(Math.abs(s.net) < 1 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
       '<div class="amt">' + money(Math.abs(s.net)) + '</div>' +
-      '<div class="detail-stats">' +
+      '<div class="detail-stats' + (k.type === 'none' ? ' single' : '') + '">' +
       '<div><span>' + esc(t('principal')) + '</span><b>' + money(s.principal) + '</b></div>' +
-      '<div><span>' + esc(t('interest')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022' : money(s.interest)) + '</b></div>' +
+      (k.type === 'none' ? '' :
+      '<div><span>' + esc(t('interest')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022' : money(s.interest)) + '</b></div>') +
       '</div></section>' +
 
       '<div class="actions">' +
@@ -952,9 +1006,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '<button class="action green" data-action="share-text" data-k="' + k.id + '"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</button>') +
       '</div>' +
 
+      (inst && inst.count ? '<button class="btn soft block" style="margin-top:8px" data-nav="#/emi/' + k.id + '">' + icon('calc', 17) + esc(t('emi_bulk')) + '</button>' : '') +
+
       (callBtn ? '<div class="card" style="margin-top:12px;padding:10px 12px;display:flex;align-items:center;gap:10px">' +
         icon('phone', 17) + '<span class="small">' + esc(k.phone) + '</span>' +
-        '<span class="spacer"></span><a class="link small" href="tel:' + esc(phone) + '">' + esc(t('phone')) + '</a></div>' : '') +
+        '<span class="spacer"></span><a class="link small" href="tel:' + esc(phone) + '">' + esc(t('call')) + '</a></div>' : '') +
 
       instCard + remCard +
 
@@ -964,7 +1020,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '<p class="small muted" style="padding:14px 2px">' + esc(t('no_txn')) + '</p>') +
       '</div>' +
 
-      breakdownHTML(k, s) +
+      (s.interest > 0 ? breakdownHTML(k, s) : '') +
 
       '<div class="btn-row" style="margin-top:16px">' +
       '<button class="btn soft" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button>' +
@@ -990,7 +1046,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var inst = d.installments || { amount: '', count: '', every: 'month' };
     var showInterest = d.type === 'simple' || d.type === 'compound';
     var showCompound = d.type === 'compound';
-    var showInst = d.type === 'installment';
+    var showInst = d.type === 'installment' || d.type === 'none';
 
     return topbar() + '<main>' +
       '<div class="page-head"><button class="icon-btn" data-nav="' + (edit ? '#/khata/' + k.id : '#/') + '">' + icon('back') + '</button>' +
@@ -1024,6 +1080,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       }).join('') + '</select><p class="hint">' + t('compound_sub') + '</p></div>' +
 
       '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
+      (d.type === 'none' ? '<p class="hint" style="margin:0 0 8px">Optional. Fill it to collect money in EMIs.</p>' : '') +
       '<div class="row-2"><div><label>' + esc(t('installments')) + ' ' + esc(t('amount')) + '</label>' +
       '<input class="input" name="instAmount" type="number" min="0" inputmode="decimal" placeholder="5000" value="' + esc(inst.amount || '') + '" /></div>' +
       '<div><label>' + esc(t('installments')) + '</label>' +
@@ -1034,7 +1091,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         return '<option value="' + p + '" ' + (inst.every === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
       }).join('') + '</select></div></div>' +
 
-      '<div class="field"><label>' + esc(t('start_date')) + '</label>' +
+      '<div class="field terms-date" style="display:' + (d.type === 'none' ? 'none' : 'block') + '"><label>' + esc(t('start_date')) + '</label>' +
       '<input class="input" name="startDate" type="date" value="' + esc(d.startDate) + '" /></div>' +
 
       '<div class="field"><label>' + esc(t('note')) + '</label>' +
@@ -1067,9 +1124,45 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<input class="input" name="date" type="date" value="' + todayISO() + '" required /></div>' +
       '<div class="field"><label>' + esc(t('note')) + '</label>' +
       '<input class="input" name="note" maxlength="60" placeholder="Cash / UPI" /></div></div>' +
+      '<div class="field"><label>' + esc(t('payment_mode')) + '</label>' +
+      '<select class="input" name="mode">' + payOptions('cash') + '</select></div>' +
       '<div class="switch"><div><b>' + esc(t('whatsapp')) + '</b><p>' + esc(t('send')) + '</p></div>' +
       '<button type="button" class="toggle" id="wa-toggle" aria-pressed="false"></button></div>' +
       '<button class="btn primary block" type="submit">' + icon('check', 18) + esc(t('save_txn')) + '</button>' +
+      '</form></main>' + navBar('home');
+  }
+
+  /* ---------- EMI deposit over a date range ---------- */
+  function emiView(id) {
+    var k = db.khatas.filter(function (x) { return x.id === id; })[0];
+    if (!k) { location.hash = '#/'; return ''; }
+    var inst = k.installments || {};
+    var pend = pendingEmis(k);
+    var head = topbar() + '<main>' +
+      '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
+      '<h1>' + esc(t('emi_bulk')) + '</h1></div>';
+    if (!num(inst.amount) || !pend.length) {
+      return head + '<div class="empty"><h3>' + esc(t('emi_none')) + '</h3></div></main>' + navBar('home');
+    }
+    var first = pend[0].due;
+    var last = pend[pend.length - 1].due;
+    var to = pend[Math.min(2, pend.length - 1)].due;
+    return head +
+      '<div class="card" style="display:flex;align-items:center;gap:12px">' + avatar(k.name) +
+      '<div><div style="font-weight:650">' + esc(k.name) + '</div>' +
+      '<div class="small muted">' + money(inst.amount) + ' \u00D7 ' + Math.round(num(inst.count)) +
+      ' \u00B7 ' + esc(installmentInfo(k).paidCount + '/' + Math.round(num(inst.count))) + ' ' + esc(t('paid')) + '</div></div></div>' +
+      '<form class="form" id="emi-form" data-k="' + k.id + '" style="margin-top:14px">' +
+      '<div class="row-2"><div class="field"><label>' + esc(t('emi_from')) + '</label>' +
+      '<input class="input" type="date" name="from" value="' + first + '" min="' + first + '" max="' + last + '" /></div>' +
+      '<div class="field"><label>' + esc(t('emi_to')) + '</label>' +
+      '<input class="input" type="date" name="to" value="' + to + '" min="' + first + '" max="' + last + '" /></div></div>' +
+      '<div class="field"><label>' + esc(t('emi_paid_on')) + '</label>' +
+      '<input class="input" type="date" name="paidOn" value="' + todayISO() + '" max="' + todayISO() + '" /></div>' +
+      '<div class="field"><label>' + esc(t('payment_mode')) + '</label>' +
+      '<select class="input" name="mode">' + payOptions('cash') + '</select></div>' +
+      '<div id="emi-preview">' + emiSummaryHTML(k, first, to) + '</div>' +
+      '<button class="btn primary block" type="submit" style="margin-top:14px">' + icon('check', 18) + esc(t('emi_save')) + '</button>' +
       '</form></main>' + navBar('home');
   }
 
@@ -1283,7 +1376,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function khataStatement(k, s) {
     var rows = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) {
       return '<tr><td>' + fmtDate(x.date) + '</td><td>' + (x.dir === 'gave' ? t('you_gave') : t('you_got')) + '</td>' +
-        '<td>' + esc(x.note || '') + '</td><td class="r">' + (x.dir === 'gave' ? money(x.amount) : '') + '</td>' +
+        '<td>' + esc(x.note || '') + '</td><td>' + esc(payLabel(x.mode)) + '</td>' +
+        '<td class="r">' + (x.dir === 'gave' ? money(x.amount) : '') + '</td>' +
         '<td class="r">' + (x.dir === 'got' ? money(x.amount) : '') + '</td></tr>';
     }).join('');
     return '<div class="stmt"><div class="sh"><div><h1>' + esc(db.settings.business || 'ByajKhata') + '</h1>' +
@@ -1292,12 +1386,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="meta"><div><b>' + esc(t('name')) + ':</b> ' + esc(k.name) + '</div>' +
       (k.phone ? '<div><b>' + esc(t('phone_plain')) + ':</b> ' + esc(k.phone) + '</div>' : '') +
       '<div><b>' + esc(t('khata_types')) + ':</b> ' + esc(typeLabel(k.type)) + (num(k.rate) ? ' (' + esc(rateLabel(k)) + ')' : '') + '</div>' +
-      '<div><b>' + esc(t('start_date')) + ':</b> ' + fmtDate(k.startDate) + '</div></div>' +
+      (k.type === 'none' ? '' : '<div><b>' + esc(t('start_date')) + ':</b> ' + fmtDate(k.startDate) + '</div>') + '</div>' +
       '<table><thead><tr><th>' + esc(t('date')) + '</th><th>' + esc(t('changes')) + '</th><th>' + esc(t('note_plain')) + '</th>' +
+      '<th>' + esc(t('mode_label')) + '</th>' +
       '<th class="r">' + esc(t('you_gave')) + '</th><th class="r">' + esc(t('you_got')) + '</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="5">' + esc(t('no_txn')) + '</td></tr>') + '</tbody></table>' +
+      (rows || '<tr><td colspan="6">' + esc(t('no_txn')) + '</td></tr>') + '</tbody></table>' +
       '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
-      '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>' +
+      (k.type === 'none' ? '' : '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>') +
       '<div>' + esc(Math.abs(s.net) < 1 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
@@ -1307,7 +1402,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var rows = db.khatas.map(function (k) {
       var s = computeKhata(k);
       return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r">' + money(s.principal) + '</td>' +
-        '<td class="r">' + money(s.interest) + '</td><td class="r">' + money(s.net) + '</td></tr>';
+        '<td class="r">' + (k.type === 'none' || !s.interest ? '-' : money(s.interest)) + '</td><td class="r">' + money(s.net) + '</td></tr>';
     }).join('');
     return '<div class="stmt"><div class="sh"><div><h1>' + esc(db.settings.business || 'ByajKhata') + '</h1>' +
       '<div style="font-size:10px;color:#555">' + esc(t('all_khatas')) + '</div></div>' +
@@ -1358,6 +1453,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     else if (r.name === 'add') html = khataFormView(null);
     else if (r.name === 'edit' && r.id) html = khataFormView(r.id);
     else if (r.name === 'tx' && r.id) html = txnFormView(r.id);
+    else if (r.name === 'emi' && r.id) html = emiView(r.id);
     else if (r.name === 'calculator') html = calculatorView();
     else if (r.name === 'reports') html = reportsView();
     else if (r.name === 'settings') html = settingsView();
@@ -1441,7 +1537,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var interest = tp === 'simple' || tp === 'compound';
       $$('.terms-interest', form).forEach(function (x) { x.style.display = interest ? 'block' : 'none'; });
       $$('.terms-compound', form).forEach(function (x) { x.style.display = tp === 'compound' ? 'block' : 'none'; });
-      $$('.terms-installment', form).forEach(function (x) { x.style.display = tp === 'installment' ? 'block' : 'none'; });
+      $$('.terms-installment', form).forEach(function (x) { x.style.display = (tp === 'installment' || tp === 'none') ? 'block' : 'none'; });
+      $$('.terms-date', form).forEach(function (x) { x.style.display = tp === 'none' ? 'none' : 'block'; });
       return;
     }
 
@@ -1510,10 +1607,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if (a === 'export-csv') {
       if (!db.khatas.length) { toast(t('no_data')); return; }
-      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note']];
+      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode']];
       db.khatas.forEach(function (kk) {
         (kk.txns || []).forEach(function (x) {
-          out.push([kk.name, kk.type, x.date, x.dir, x.amount, (x.note || '').replace(/"/g, "'")]);
+          out.push([kk.name, kk.type, x.date, x.dir, x.amount, (x.note || '').replace(/"/g, "'"), (x.mode || '')]);
         });
       });
       var csv = out.map(function (r) { return r.map(function (v) { return '"' + v + '"'; }).join(','); }).join('\n');
@@ -1550,6 +1647,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   document.addEventListener('change', function (e) {
     var cur = closest(e.target, '[data-currency]');
     if (cur) { db.settings.currency = cur.value; save(); render(); return; }
+    var ef = closest(e.target, '#emi-form');
+    if (ef && (e.target.name === 'from' || e.target.name === 'to')) {
+      var ek = db.khatas.filter(function (x) { return x.id === ef.getAttribute('data-k'); })[0];
+      var pv = $('#emi-preview');
+      if (ek && pv) pv.innerHTML = emiSummaryHTML(ek, ef.querySelector('[name="from"]').value, ef.querySelector('[name="to"]').value);
+      return;
+    }
     var restore = closest(e.target, '[data-action="restore"]');
     if (restore && restore.files && restore.files[0]) {
       var file = restore.files[0];
@@ -1626,6 +1730,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         amount: round2(amount),
         date: String(fdd.get('date') || todayISO()),
         note: String(fdd.get('note') || '').trim(),
+        mode: String(fdd.get('mode') || 'cash'),
         interest: 0
       };
       kk.txns.push(tx);
@@ -1640,6 +1745,30 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         var text = encodeURIComponent(waText(kk, s2) + '\n' + tx.note);
         window.open(waPhone ? 'https://wa.me/' + waPhone + '?text=' + text : 'https://api.whatsapp.com/send?text=' + text, '_blank');
       }
+      return;
+    }
+
+    if (f.id === 'emi-form') {
+      e.preventDefault();
+      var kk3 = db.khatas.filter(function (x) { return x.id === f.getAttribute('data-k'); })[0];
+      if (!kk3) return;
+      var efm = new FormData(f);
+      var from = String(efm.get('from') || '');
+      var to = String(efm.get('to') || '');
+      var paidOn = String(efm.get('paidOn') || todayISO());
+      var mode = String(efm.get('mode') || 'cash');
+      var amt = num(kk3.installments && kk3.installments.amount);
+      var list = emiInRange(kk3, from, to);
+      if (!list.length) { toast(t('emi_none')); return; }
+      list.forEach(function (en) {
+        kk3.txns.push({
+          id: uid(), dir: 'got', amount: round2(amt), date: paidOn, mode: mode,
+          note: 'EMI ' + en.n + ' \u00B7 due ' + fmtDate(en.due), interest: 0
+        });
+      });
+      save();
+      go('#/khata/' + kk3.id);
+      toast(list.length + ' ' + t('emi_saved'));
       return;
     }
 
