@@ -422,6 +422,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   /* ---------- language ---------- */
   var EN = {
+    per_term:'for full loan',
     khatas: 'Khatas', reports: 'Reports', calculator: 'Calculator', settings: 'Settings',
     net_balance: 'Net balance', youll_get: "You'll get", youll_give: "You'll give",
     search: 'Search name or phone', all: 'All', get_tab: "You'll get", give_tab: "You'll give",
@@ -494,6 +495,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     mode_mixed_short: 'Mixed', emi_no_plan: 'This khata has no installment plan yet.'
   };
   var HI = {
+    per_term:'पूरे कर्ज पर',
     khatas: 'खाते', reports: 'रिपोर्ट', calculator: 'कैलकुलेटर', settings: 'सेटिंग',
     net_balance: 'कुल बैलेंस', youll_get: 'आपको मिलेंगे', youll_give: 'आपको देने हैं',
     search: 'नाम या फोन खोजें', all: 'सभी', get_tab: 'मिलने वाले', give_tab: 'देने वाले',
@@ -632,11 +634,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       } catch (e) { /* corrupted, start fresh */ }
     }
     db = blankDB();
-    db.khatas = demoData();
+    db.khatas = [];
     save();
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Storage is full'); }
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('Save failed. Check browser storage before continuing.'); throw e; }
   }
 
   function demoData() {
@@ -692,6 +694,16 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function computeKhata(k, asOfISO) {
     var asOf = asOfISO || todayISO();
     var txns = (k.txns || []).slice().sort(function (a, b) { return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0); });
+    if(k.type==='installment' && k.planVersion){
+      let sign=k.loanDir==='got'?-1:1, given=0,taken=0,lastDate=k.startDate;
+      for(const x of txns)if(x.date<=asOf){
+        if(x.dir==='gave')given+=num(x.amount);else taken+=num(x.amount);
+        lastDate=x.date;
+      }
+      const active=k.startDate<=asOf, paid=round2(sign===1?taken:given);
+      const net=active?round2(k.instTotal-paid):0, principal=active?Math.max(0,round2(k.instDisbursed-paid)):0;
+      return {net:sign*net,principal:sign*principal,interest:sign*round2(net-principal),given:round2(given),taken:round2(taken),lastDate,buckets:[],accrued:0};
+    }
     var start = k.startDate || (txns[0] && txns[0].date) || asOf;
     if (txns.length && txns[0].date < start) start = txns[0].date;
     if (start > asOf) start = asOf;
@@ -759,15 +771,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function installmentInfo(k) {
     var inst = k.installments || { amount: 0, count: 0, every: 'month' };
     var per = PERIOD_DAYS[inst.every] || 30;
-    var total = num(inst.amount) * num(inst.count);
+    var total = k.planVersion?k.instTotal:round2(num(inst.amount)*num(inst.count));
     var s = computeKhata(k);
     /* a loan you took is repaid with "gave"; a loan you gave is repaid with "got" */
     var flow = k.loanDir === 'got' ? s.given : s.taken;
     var paid = Math.min(total, Math.max(0, flow));
-    var paidCount = num(inst.amount) ? Math.floor(paid / num(inst.amount)) : 0;
+    var paidCount=paid>=total?num(inst.count):num(inst.amount)?Math.min(inst.count-1,Math.floor(Math.round(paid*100)/Math.round(inst.amount*100))):0;
     var nextDue = '';
     if (inst.count && paidCount < inst.count) nextDue = addDays(k.startDate || todayISO(), (paidCount + 1) * per);
-    return { total: total, paid: paid, remaining: Math.max(0, total - paid), paidCount: paidCount, count: num(inst.count), nextDue: nextDue, every: inst.every, amount: num(inst.amount) };
+    return { total: total, paid: paid, remaining: round2(Math.max(0,total-paid)), paidCount: paidCount, count: num(inst.count), nextDue: nextDue, every: inst.every, amount: num(inst.amount) };
   }
   function blankPlan() { return { amount: 0, count: 0, every: 'month' }; }
   function hasEmiPlan(k) {
@@ -885,17 +897,18 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     out.textContent = money(round2(sum));
   }
 
-  function emiSchedule(k) {
+  function emiSchedule(k,from) {
     var inst = k.installments || {};
     var per = PERIOD_DAYS[inst.every] || 30;
     var out = [], n = Math.round(num(inst.count));
-    for (var i = 1; i <= n; i++) out.push({ n: i, due: addDays(k.startDate || todayISO(), i * per) });
+    for (var i = from+1; i <= Math.min(n,from+100); i++) out.push({ n: i, due: addDays(k.startDate || todayISO(), i * per) });
     return out;
   }
   function pendingEmis(k) {
-    var all = emiSchedule(k);
-    var paid = Math.min(installmentInfo(k).paidCount, all.length);
-    return all.slice(paid);
+
+    var info=installmentInfo(k), paid=info.paidCount;
+    return emiSchedule(k,paid).map(e=>({...e,amt:round2((e.n===info.count?info.total:e.n*info.amount)-Math.max(info.paid,round2((e.n-1)*info.amount)))}));
+
   }
   /* day / month / year lists, as in the original app's paid-date picker */
   function dateSelects(iso) {
@@ -916,30 +929,86 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
     return y + '-' + pad(m) + '-' + pad(d);
   }
-  /* simple byaj for the full tenure: principal x rate x number of installments */
-  function instMath(p, rate, n, first) {
-    p = Math.max(0, num(p)); n = Math.max(0, Math.round(num(n)));
-    var interest = Math.min(p, round2(p * num(rate) / 100 * n));
-    var total = first ? round2(p) : round2(p + interest);
-    return {
-      interest: interest, total: total,
-      emi: n > 0 ? round2(total / n) : 0,
-      disbursed: first ? round2(p - interest) : round2(p)
-    };
+
+  function opening(k) {
+    if(!k || k.type!=='installment') return null;
+    return k.txns.find(x=>x.opening) || k.txns.find(x=>x.dir===(k.loanDir||'gave') &&
+      [EN.loan_given,EN.loan_taken,HI.loan_given,HI.loan_taken,'Installment loan'].some(s=>x.note===s || (x.note||'').startsWith(s+' · ')));
   }
-  function updateInstHint() {
-    var f = $('#khata-form');
-    if (!f) return;
-    var out = $('#inst-hint', f);
-    if (!out) return;
-    var g = function (n) { var el = f.querySelector('[name="' + n + '"]'); return el ? el.value : ''; };
-    var p = num(g('loanAmount')), r = num(g('instRate')), n = Math.round(num(g('instCount')));
-    var first = g('interestWhen') === 'first';
-    if (!(p > 0 && r > 0 && n > 0)) { out.textContent = ''; return; }
-    var m = instMath(p, r, n, first);
-    out.textContent = t('inst_hint').replace('{i}', money(m.interest)).replace('{d}', money(m.disbursed))
-      .replace('{t}', money(m.total)).replace('{e}', money(m.emi));
+  function review(k){return k.type==='installment' && !k.planVersion && num(k.loanAmount)>0;}
+  function units(n,e,b){
+    let days=n*PERIOD_DAYS[e];
+    if(b==='term') return 1;
+    if(b==='month' && e==='day') return Math.ceil((days>=100 && days%30===10 ? days-10 : days)/30);
+    return days/PERIOD_DAYS[b];
   }
+  function updateInstHint(src){
+    const f=$('#khata-form');
+    if(!f || f.dataset.type!=='installment')return;
+    const z=f.elements, p=+z.loanAmount.value,n=+z.instCount.value,emi=+z.instAmount.value,
+      every=z.instEvery.value,b=z.instRatePeriod.value,first=z.interestWhen.value==='first',
+      rate=z.instRate, cash=z.instCash, term=z.instUnits, out=$('#inst-hint');
+    if(!f.dataset.driver) f.dataset.driver=f.dataset.initial||'rate';
+    if(src==='instRate')f.dataset.driver='rate';
+    if(src==='instCash')f.dataset.driver='cash';
+    if(src==='interestWhen'){
+      if(first && f._upfront){rate.value=f._upfront[0];cash.value=f._upfront[1];}
+    }
+
+    term.parentNode.hidden=b==='term';
+    if(b==='term'||!f.dataset.started&&!term.value||['instEvery','instCount','instRatePeriod'].includes(src))term.value=+units(n,every,b).toFixed(8)||'';
+    f.dataset.started='1';
+    const u=+term.value, sum=round2(emi*n), amt=first?p:sum;
+    let i;
+    rate.readOnly=cash.readOnly=!first;
+    if(!first || f.dataset.driver==='cash'){
+      i=first?round2(+cash.value):round2(sum-p);
+      if(!first)cash.value=p&&n&&emi&&i>=0?i:'';
+      rate.value=p&&u&&cash.value!==''&&i>=0?+(100*i/p/u).toFixed(8):'';
+    }else{
+      i=round2(p*(+rate.value)*u/100);
+      cash.value=p&&u&&rate.value!==''?i:'';
+    }
+    if(first)f._upfront=[rate.value,cash.value];
+    let net=first?round2(p-i):p, finalEmi=round2(amt-round2(emi*(n-1)));
+    let err=n*PERIOD_DAYS[every]>99000000?'Check loan duration.':!(p>0&&n>0&&Number.isInteger(n)&&emi>0&&u>0)?'Enter loan amount, EMI, installment count and interest period.':
+      !Number.isSafeInteger(Math.round(sum*100))||!Number.isSafeInteger(Math.round(p*100))||!Number.isFinite(i)?'Check the amounts.':
+      first&&net<=0?'Upfront interest must be less than the loan.':
+      !first&&i<0?'EMI × count must cover the full loan.':
+      first&&sum!==p&&(finalEmi<=0||Math.abs(round2(sum-p))>n*0.005001)?'EMI × count must equal '+money(p)+'. Suggested EMI '+money(p/n)+'.':'';
+    let row=(l,v)=>'<div class="kv"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>';
+    out.innerHTML='<div style="font-size:12px;margin-bottom:9px">'+(first?'Edit either rate or interest. EMI stays manual.':'Interest = EMI × count − loan. Rate is calculated.')+'</div>'+
+      (b!=='term'?row('Interest period',u+' '+({month:'months',day:'days',week:'weeks',year:'years'})[b]):'')+
+      (p&&i>=0&&net>0&&(first||sum>=p)?row('Interest',money(i))+row('Net disbursement',money(net))+row('Total repayment',money(amt)):'')+
+      (sum?row('EMI × count',money(sum)):'')+
+      (!err&&finalEmi!==emi?row('Last EMI',money(finalEmi)):'')+
+      (err?'<strong style="color:#a03e19">'+esc(err)+'</strong>':'');
+    return {err,amt,i,net,finalEmi};
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   function updateEmiSummary() {
     var out = $('#emi-sum');
     if (!out) return;
@@ -989,7 +1058,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   /* ---------- home ---------- */
-  function statusOf(s) { return Math.abs(s.net) < 1 ? 'settled' : s.net > 0 ? 'get' : 'give'; }
+  function statusOf(s) { return Math.abs(s.net) < 0.005 ? 'settled' : s.net > 0 ? 'get' : 'give'; }
 
   function rowHTML(k, s) {
     var st = statusOf(s);
@@ -998,7 +1067,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       ? (last.dir === 'got' ? t('you_got') : t('you_gave')) + ' ' + money(last.amount) + ' \u00B7 ' + fmtShort(last.date)
       : t('no_txn');
     var amtClass = st === 'get' ? 'green' : st === 'give' ? 'red' : 'muted';
-    var amtText = st === 'settled' ? t('settled_tab') : money(Math.abs(s.net));
+    var amtText = review(k)?'Review loan':st === 'settled' ? t('settled_tab') : money(Math.abs(s.net));
     return '<div class="row" data-open="' + k.id + '">' +
       avatar(k.name) +
       '<div class="row-main"><div class="row-name"><span class="t name-cut">' + esc(k.name) + '</span>' +
@@ -1105,14 +1174,19 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (inst) {
       var pct = inst.total ? Math.min(100, Math.round(inst.paid / inst.total * 100)) : 0;
       instCard = '<div class="card" style="margin-top:12px"><div class="card-title">' + esc(t('installments')) + '</div>' +
+        (review(k)?'<button class="btn soft block" data-nav="#/edit/'+k.id+'">Old calculation · Review &amp; correct loan</button>':'')+
         '<div class="kv"><span>' + esc(t('loan_direction')) + '</span><b>' + esc(k.loanDir === 'got' ? t('loan_taken') : t('loan_given')) + '</b></div>' +
         (num(k.loanAmount) ? '<div class="kv"><span>' + esc(t('loan_amount')) + '</span><b>' + money(k.loanAmount) + '</b></div>' : '') +
-        (num(k.instRate) ? '<div class="kv"><span>' + esc(t('rate')) + '</span><b>' + num(k.instRate) + '% ' + esc(t('per_' + (k.instRatePeriod || 'month'))) + '</b></div>' : '') +
-        (num(k.instRate) ? '<div class="kv"><span>' + esc(t('interest')) + '</span><b>' + money(k.instInterest) + '</b></div>' : '') +
-        (num(k.instRate) ? '<div class="kv"><span>' + esc(t('int_when')) + '</span><b>' + esc(k.interestWhen === 'first' ? t('int_first') : t('int_later')) + '</b></div>' : '') +
-        (num(k.instRate) ? '<div class="kv"><span>' + esc(t('net_amount')) + '</span><b>' + money(k.instDisbursed) + '</b></div>' : '') +
-        (num(k.instRate) ? '<div class="kv"><span>' + esc(t('total_payable')) + '</span><b>' + money(k.instTotal) + '</b></div>' : '') +
+        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('rate')) + '</span><b>' + Number(k.instRate) + '% ' + esc(t('per_' + (k.instRatePeriod || 'month'))) + '</b></div>' : '') +
+        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('interest')) + '</span><b>' + money(k.instInterest) + '</b></div>' : '') +
+        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('int_when')) + '</span><b>' + esc(k.interestWhen === 'first' ? t('int_first') : t('int_later')) + '</b></div>' : '') +
+        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('net_amount')) + '</span><b>' + money(k.instDisbursed) + '</b></div>' : '') +
+        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('total_payable')) + '</span><b>' + money(k.instTotal) + '</b></div>' : '') +
         '<div class="kv"><span>' + esc(t('installments')) + '</span><b>' + money(inst.amount) + ' \u00D7 ' + inst.count + '</b></div>' +
+        '<div class="kv"><span>Frequency</span><b>'+esc(t('per_'+inst.every))+'</b></div>'+
+        (k.planVersion&&k.instRatePeriod!=='term'?'<div class="kv"><span>Charge periods</span><b>'+esc(k.instUnits)+'</b></div>':'')+
+        (k.planVersion&&k.installments.finalEmi!==inst.amount?'<div class="kv"><span>Last EMI</span><b>'+money(k.installments.finalEmi)+'</b></div>':'')+
+        '<div class="kv"><span>Remaining</span><b>'+money(inst.remaining)+'</b></div>'+
         '<div class="progress"><i style="width:' + pct + '%"></i></div>' +
         '<div class="kv small"><span>' + esc(t('paid')) + ' ' + inst.paidCount + '/' + inst.count + '</span><span>' + money(inst.paid) + ' / ' + money(inst.total) + '</span></div>' +
         (inst.nextDue ? '<div class="kv"><span>' + esc(t('next_due')) + '</span><b>' + fmtDate(inst.nextDue) + '</b></div>' : '') +
@@ -1142,7 +1216,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<section class="detail-hero">' +
       '<div class="who">' + avatar(k.name) + '<div><div style="font-weight:700;font-size:15px">' + esc(k.name) + '</div>' +
       '<div style="font-size:11.5px;opacity:.85">' + esc(typeLabel(k.type)) + (num(k.rate) ? ' \u00B7 ' + esc(rateLabel(k)) : '') + '</div></div></div>' +
-      '<div class="cap" style="margin-top:14px">' + esc(Math.abs(s.net) < 1 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
+      '<div class="cap" style="margin-top:14px">' + esc(review(k)?'Review old loan':Math.abs(s.net) < 0.005 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
       '<div class="amt">' + money(Math.abs(s.net)) + '</div>' +
       '<div class="detail-stats' + (k.type === 'none' ? ' single' : '') + '">' +
       '<div><span>' + esc(t('principal')) + '</span><b>' + money(s.principal) + '</b></div>' +
@@ -1172,7 +1246,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '<p class="small muted" style="padding:14px 2px">' + esc(t('no_txn')) + '</p>') +
       '</div>' +
 
-      (s.interest > 0 ? breakdownHTML(k, s) : '') +
+      (!k.planVersion && s.interest > 0 ? breakdownHTML(k, s) : '') +
 
       '<div class="btn-row" style="margin-top:16px">' +
       '<button class="btn soft" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button>' +
@@ -1189,7 +1263,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var d = k || {
       name: '', phone: '', type: 'none', rate: '', ratePeriod: 'month', compoundEvery: 'month',
       startDate: todayISO(), note: '', installments: { amount: '', count: '', every: 'month' },
-      loanDir: 'gave', loanAmount: '', interestWhen: 'last', instRate: '', instRatePeriod: 'month'
+      loanDir: 'gave', loanAmount: '', interestWhen: 'first', instRate: '', instRatePeriod: 'term'
     };
     var types = [
       { k: 'none', ic: 'book' },
@@ -1242,32 +1316,41 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       }).join('') + '</select><p class="hint">' + t('compound_sub') + '</p></div>' +
 
       '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
+      (review(d)?'<p class="hint">Check the original agreement before saving. The previous version may have overwritten the EMI. Existing payments are retained.</p>':'')+
       '<label>' + esc(t('loan_amount')) + '</label>' +
       '<input class="amount-input" name="loanAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" value="' + esc(d.loanAmount || '') + '" /></div>' +
 
       '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
-      '<div class="row-2"><div><label>' + esc(t('installments')) + ' ' + esc(t('amount')) + '</label>' +
-      '<input class="input" name="instAmount" type="number" min="0" inputmode="decimal" placeholder="5000" value="' + esc(inst.amount || '') + '" /></div>' +
+      '<div class="row-2"><div><label>' + 'EMI amount' + '</label>' +
+      '<input class="input" name="instAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="5000" value="' + esc(inst.amount || '') + '" /></div>' +
       '<div><label>' + esc(t('installments')) + '</label>' +
       '<input class="input" name="instCount" type="number" min="1" inputmode="numeric" placeholder="10" value="' + esc(inst.count || '') + '" /></div></div>' +
-      '<div class="field" style="margin-top:10px"><label>' + esc(t('duration')) + '</label>' +
+      '<div class="field" style="margin-top:10px"><label>' + 'Collection frequency' + '</label>' +
       '<select class="input" name="instEvery">' +
       ['month', 'week', 'day'].map(function (p) {
-        return '<option value="' + p + '" ' + (inst.every === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
+        return '<option value="' + p + '" ' + (inst.every === p ? 'selected' : '') + '>' + ({day:'Daily',week:'Weekly',month:'Monthly (30 days)'})[p] + '</option>';
       }).join('') + '</select></div></div>' +
 
       '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
-      '<label>' + esc(t('inst_rate')) + '</label><div class="row-2">' +
-      '<input class="input" name="instRate" type="number" step="0.01" min="0" inputmode="decimal" placeholder="2" value="' + esc(d.instRate || '') + '" />' +
-      '<select class="input" name="instRatePeriod">' +
-      ['month', 'week', 'day', 'year'].map(function (p) {
-        return '<option value="' + p + '" ' + ((d.instRatePeriod || 'month') === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
-      }).join('') + '</select></div>' +
       '<div class="field" style="margin-top:10px"><label>' + esc(t('int_when')) + '</label>' +
       '<select class="input" name="interestWhen">' +
       '<option value="first" ' + (d.interestWhen === 'first' ? 'selected' : '') + '>' + esc(t('int_first')) + '</option>' +
       '<option value="last" ' + (d.interestWhen !== 'first' ? 'selected' : '') + '>' + esc(t('int_later')) + '</option></select>' +
-      '<p class="hint" id="inst-hint"></p></div></div>' +
+      '</div><div style="margin-top:12px" class="row-2"><div><label>Interest rate (%)</label>' +
+
+      '<input class="input" name="instRate" type="number" step="any" min="0" inputmode="decimal" placeholder="2" value="' + esc(d.instRate || '') + '" />' +
+      '</div><div><label>Interest ('+esc(db.settings.currency||'₹')+')</label><input class="input" type="number" name="instCash" min="0" step="0.01" inputmode="decimal" placeholder="0" value="'+esc(d.planVersion?d.instInterest:'')+'"></div></div>'+
+      '<div class="row-2" style="margin-top:12px"><div><label>Rate basis</label>'+
+      '<select class="input" name="instRatePeriod">' +
+      ['term','month', 'week', 'day', 'year'].map(function (p) {
+        return '<option value="' + p + '" ' + ((d.instRatePeriod || 'month') === p ? 'selected' : '') + '>' + esc(t('per_' + p)) + '</option>';
+      }).join('') + '</select></div>' +
+      '<div><label>Charge periods</label><input class="input" name="instUnits" type="number" step="any" min="0" inputmode="decimal" value="'+esc(d.instUnits||'')+'"></div></div>'+
+      '<div id="inst-hint" aria-live="polite" style="background:#eff7fd;border-radius:14px;padding:14px;margin-top:14px;color:#18496a;font-size:14px"></div></div>' +
+
+
+
+
 
       '<div class="field terms-date" style="display:' + (d.type === 'none' ? 'none' : 'block') + '"><label>' + esc(t('start_date')) + '</label>' +
       '<input class="input" name="startDate" type="date" value="' + esc(d.startDate) + '" /></div>' +
@@ -1284,7 +1367,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var k = db.khatas.filter(function (x) { return x.id === id; })[0];
     if (!k) { location.hash = '#/'; return ''; }
     var s = computeKhata(k);
-    var prefill = num(k.installments && k.installments.amount) && k.type === 'installment' ? num(k.installments.amount) : '';
+    var prefill=k.type==='installment'?(pendingEmis(k)[0]||{}).amt||'':'';
     return topbar() + '<main>' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
       '<h1>' + esc(t('add_transaction')) + '</h1></div>' +
@@ -1344,8 +1427,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="card" style="padding:12px 14px">' +
       '<div class="small muted">' + esc(t('customer')) + '</div>' +
       '<div style="font-weight:700;font-size:15.5px">' + esc(k.name) + '</div>' +
-      '<p class="hint" style="margin-top:7px">' + esc(t('bulk_emi_note')) + '</p></div>' +
-      '<div class="emi-list" id="emi-rows">' + pend.map(function (e) { return emiRowHTML(e, amt); }).join('') + '</div>' +
+      '<p class="hint" style="margin-top:7px">' + esc(t('bulk_emi_note')) + ' Start with the first unpaid EMI.' + (inst.count-installmentInfo(k).paidCount>100?' Showing the next 100.':'') + '</p></div>' +
+      '<div class="emi-list" id="emi-rows">' + pend.slice(0,100).map(function (e) { return emiRowHTML(e, e.amt); }).join('') + '</div>' +
       '<div class="emi-sum" id="emi-sum"><span>' + esc(t('no_emi_selected')) + '</span></div>' +
       '<button class="btn primary block" style="margin-top:12px" data-action="save-collection" data-k="' + k.id + '">' + icon('check', 18) + esc(t('save_collection')) + '</button>' +
       '</main>' + navBar('home');
@@ -1577,7 +1660,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function waText(k, s) {
     var lines = [];
     lines.push(k.name + ' - ' + (db.settings.business || 'ByajKhata'));
-    lines.push((Math.abs(s.net) < 1 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': ' + money(Math.abs(s.net)));
+    lines.push((Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': ' + money(Math.abs(s.net)));
     lines.push(t('principal') + ': ' + money(s.principal));
     if (s.interest) lines.push(t('interest') + ': ' + money(s.interest));
     return lines.join('\n');
@@ -1603,7 +1686,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       (rows || '<tr><td colspan="6">' + esc(t('no_txn')) + '</td></tr>') + '</tbody></table>' +
       '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
       (k.type === 'none' ? '' : '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>') +
-      '<div>' + esc(Math.abs(s.net) < 1 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
+      '<div>' + esc(Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
 
@@ -1672,6 +1755,19 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     else html = homeView();
     app.innerHTML = html;
     renderModal();
+    var planForm=$('#khata-form');
+    if(planForm){
+      var oldPlan=db.khatas.find(x=>x.id===planForm.dataset.id);
+      planForm.dataset.initial=oldPlan&&oldPlan.driver==='cash'?'cash':'rate';
+      updateInstHint();
+    }
+    if($('#txn-form')){
+      var account=db.khatas.find(x=>x.id===$('#txn-form').dataset.k);
+      if(account&&account.type==='installment'){
+        $('#dir-seg [data-dir="'+(account.loanDir==='got'?'gave':'got')+'"]').click();
+        $('#dir-seg [data-dir]:not(.on)').disabled=true;
+      }
+    }
   }
 
   function renderModal() {
@@ -1810,11 +1906,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       });
       if (badDate) { toast(t('date_invalid')); return; }
       if (futureDate) { toast(t('date_future')); return; }
-      var emiAmt = num(k.installments && k.installments.amount);
-      picked.forEach(function (x) {
+      var pending=pendingEmis(k);
+      if(review(k))return toast('Review and save the plan in Edit first.');
+      if(picked.some((x,j)=>!pending[j]||+x.r.dataset.n!==pending[j].n||x.date<k.startDate))return toast('Select consecutive EMIs from the first unpaid one. Check dates.');
+      picked.forEach(function (x,j) {
         var r = x.r, n = num(r.getAttribute('data-n')), due = r.getAttribute('data-due');
         k.txns.push({
-          id: uid(), dir: k.loanDir === 'got' ? 'gave' : 'got', amount: round2(emiAmt), date: x.date,
+          id: uid(), dir: k.loanDir === 'got' ? 'gave' : 'got', amount: pending[j].amt, date: x.date,
           mode: $('[data-f="mode"]', r).value, note: 'EMI ' + n + ' \u00B7 due ' + fmtDate(due), interest: 0
         });
       });
@@ -1831,6 +1929,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (a === 'del-txn') {
       if (!k || !confirm(t('delete_txn_q'))) return;
       var tid = act.getAttribute('data-t');
+      if(opening(k)&&opening(k).id===tid)return toast('Use Edit to change the loan.');
       k.txns = k.txns.filter(function (x) { return x.id !== tid; });
       save(); render(); toast(t('deleted')); return;
     }
@@ -1842,9 +1941,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if (a === 'settle') {
       if (!k) return;
+      if(review(k))return toast('Review and save the plan in Edit first.');
       if (!confirm(t('settle_q'))) return;
       var s = computeKhata(k);
-      if (Math.abs(s.net) < 1) { toast(t('settled_tab')); return; }
+      if (Math.abs(s.net) < 0.005) { toast(t('settled_tab')); return; }
       k.txns.push({
         id: uid(), dir: s.net > 0 ? 'got' : 'gave', amount: round2(Math.abs(s.net)),
         date: todayISO(), note: 'Settlement', interest: 0
@@ -1919,7 +2019,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   document.addEventListener('input', function (e) {
     if (e.target.getAttribute && e.target.getAttribute('data-part')) { updateMixedTotal(); return; }
-    if (closest(e.target, '#khata-form') && ['loanAmount', 'instRate', 'instCount', 'interestWhen'].indexOf(e.target.name) >= 0) { updateInstHint(); return; }
+    if(closest(e.target,'#khata-form .terms-installment')) {updateInstHint(e.target.name);return;}
     if (e.target.id === 'q') {
       state.query = e.target.value;
       var pos = e.target.selectionStart;
@@ -1939,6 +2039,18 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var type = f.getAttribute('data-type') || 'none';
       var id = f.getAttribute('data-id');
       var k = id ? db.khatas.filter(function (x) { return x.id === id; })[0] : null;
+
+      var op=opening(k), plan=updateInstHint();
+      if(k && k.txns.length && type!==k.type && [type,k.type].includes('installment'))return toast('Create a separate khata for this loan.');
+      if(plan){
+        if(plan.err)return toast(plan.err);
+        var start=fd.get('startDate')||todayISO();
+        if(start>todayISO())return toast(t('date_future'));
+        var receipts=k?k.txns.filter(x=>x!==op):[];
+        if(receipts.some(x=>x.date<start||x.dir===fd.get('loanDir')||x.date>todayISO()))return toast('Check existing transaction dates and direction.');
+        if(round2(receipts.reduce((s,x)=>s+num(x.amount),0))>plan.amt)return toast('Payments exceed the revised total.');
+        if(k && review(k) && !confirm('Verify the old loan before updating. Net '+money(plan.net)+', interest '+money(plan.i)+', total '+money(plan.amt)+'. Keep all repayments?'))return;
+      }
       if (!k) {
         k = {
           id: uid(), createdAt: todayISO(), txns: [], reminders: [], settled: false,
@@ -1955,7 +2067,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       k.compoundEvery = String(fd.get('compoundEvery') || 'month');
       k.loanDir = String(fd.get('loanDir') || 'gave');
       k.interestWhen = String(fd.get('interestWhen') || 'last');
-      k.instRate = type === 'installment' ? num(fd.get('instRate')) : 0;
+      k.instRate = type === 'installment' ? Number(fd.get('instRate')) : 0;
       k.instRatePeriod = String(fd.get('instRatePeriod') || 'month');
       k.loanAmount = type === 'installment' ? round2(num(fd.get('loanAmount'))) : 0;
       k.instInterest = 0; k.instTotal = 0; k.instDisbursed = k.loanAmount;
@@ -1966,34 +2078,39 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           count: instN,
           every: String(fd.get('instEvery') || 'month')
         };
-        if (k.instRate > 0 && instN > 0 && k.loanAmount > 0) {
-          var im = instMath(k.loanAmount, k.instRate, instN, k.interestWhen === 'first');
-          k.installments.amount = im.emi;
-          k.instInterest = im.interest;
-          k.instTotal = im.total;
-          k.instDisbursed = im.disbursed;
-        }
-        if (id) {
-          /* keep the opening loan entry in line with the recomputed amount */
-          var openNote = [EN.loan_given, EN.loan_taken, HI.loan_given, HI.loan_taken];
-          var openTx = (k.txns || []).filter(function (tx) {
-            return openNote.some(function (s) { return (tx.note || '').indexOf(s) === 0; });
-          })[0];
-          if (openTx) { openTx.amount = k.instDisbursed; openTx.dir = k.loanDir; openTx.date = k.startDate; }
-        }
+        k.planVersion=2;k.driver=f.dataset.driver;k.instUnits=+fd.get('instUnits');
+        k.instInterest=plan.i;k.instTotal=plan.amt;k.instDisbursed=plan.net;
+        k.installments.finalEmi=plan.finalEmi;
+        if(!op){op={id:uid(),interest:0};k.txns.unshift(op);}
+        Object.assign(op,{opening:true,amount:plan.net,dir:k.loanDir,date:k.startDate,
+          note:t(k.loanDir==='got'?'loan_taken':'loan_given')+(k.interestWhen==='first'?' · '+t('int_first'):'')});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       } else if (!k.installments) {
         /* keep an older EMI plan when a non-installment khata is edited */
         k.installments = blankPlan();
       }
       k.note = String(fd.get('note') || '').trim();
-      if (type === 'installment' && !id && k.loanAmount > 0) {
-        k.txns.push({
-          id: uid(), dir: k.loanDir, amount: k.instDisbursed, date: k.startDate,
-          note: (k.loanDir === 'got' ? t('loan_taken') : t('loan_given')) +
-            (num(k.instInterest) && k.interestWhen === 'first' ? ' \u00B7 ' + t('int_first') : ''),
-          interest: 0
-        });
-      }
+
+
+
+
+
+
+
+
       save();
       go('#/khata/' + k.id);
       toast(t('saved'));
@@ -2032,6 +2149,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         interest: 0
       };
       if (parts) tx.parts = parts;
+      if(kk.type==='installment'){
+        if(review(kk))return toast('Review and save the plan in Edit first.');
+        if(tx.date<kk.startDate||tx.date>todayISO())return toast('Use a date between loan start and today.');
+        if(tx.dir===kk.loanDir||amount>installmentInfo(kk).remaining)return toast('Check payment direction and outstanding balance.');
+      }
       kk.txns.push(tx);
       save();
       var wantWA = $('#wa-toggle') && $('#wa-toggle').classList.contains('on');
