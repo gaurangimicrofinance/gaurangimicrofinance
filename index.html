@@ -488,6 +488,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 .bulk-choice input{width:17px;height:17px;accent-color:#05675d}
 
 .pen .card,.pen .btn{margin-top:12px}.pen .btn{font-size:13px;padding:11px 8px}.pen label{display:block;font-size:13px;font-weight:600;margin:16px 0 6px}.pen label .input{display:block;width:100%;min-width:0;margin-top:6px}.pen .card{overflow-wrap:anywhere}.penreceipt{border-top:1px solid var(--line);margin-top:14px;padding-top:8px;font-size:13px}.pen .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.pen .stat{overflow-wrap:anywhere}.pen .btn.red{color:#b42318;background:#fff2ef}
+.fc .grid2 label{min-width:0;margin-top:8px}.fc .grid2{align-items:end}.fc-total{margin-top:14px;background:linear-gradient(120deg,#075d9e,#074372);color:white;border-radius:16px;padding:18px;font-size:13px}.fc-total strong{display:block;font-size:28px;margin:4px 0 9px}.fc-total p{color:#ffe5ae;margin:8px 0 0}.fc-period{background:#e7f5f1;color:#065f57;font-weight:650;font-size:13px;padding:12px;border-radius:10px;margin:12px 0 4px}.fc-summary{break-inside:avoid;overflow-wrap:anywhere}.fc-summary h3{color:#065f57;margin:8px 0}.fc-summary p{font-size:13px}.fc-summary .kv{display:flex;justify-content:space-between;gap:8px}.actions .fc-btn{min-width:0;font-size:clamp(10px,2.6vw,12px);color:#005789}.fc-btn .ai{background:#e6f2fc}.actions.closed{grid-template-columns:1fr 1fr}
 </style>
 </head>
 <body>
@@ -504,7 +505,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -812,6 +813,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         check(k.instDisbursed===round2(k.loanAmount-k.fileCharge)&&k.instInterest>=0&&k.instTotal===round2(k.loanAmount+k.instInterest));
         check(k.installments&&k.installments.finalEmi===k.installments.amount&&k.instTotal===round2(k.installments.count*k.installments.amount));
       }
+      if(k.closure!==undefined)check(validClosing(k,k.closure));
       if(k.planVersion){
         const a=k.installments;
         check(scheduledType(k.type) && a && Number.isSafeInteger(a.count)&&a.count>0&&Number.isFinite(a.amount)&&a.amount>0&&['day','week','month','calendar'].includes(a.every)&&(a.every!=='calendar'||Number.isInteger(a.dueDay)&&a.dueDay>=1&&a.dueDay<=31)&&validDate(k.startDate)&&validDate(scheduleDate(k.startDate,a.every,a.count,a.dueDay)));
@@ -922,6 +924,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
   function computeKhata(k, asOfISO,flows) {
     var asOf = asOfISO || todayISO();
+    if(closedAt(k,asOf))return closingBalance(k,asOf);
     var txns = k.txns||[];
     if(scheduledType(k.type) && k.planVersion){
       let sign=k.loanDir==='got'?-1:1, given=0,taken=0,lastDate=k.startDate;
@@ -1078,7 +1081,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     let dueNow=matured===count?cents(total):regular*matured;
     for(const [n,r] of paidBy)if(n<=matured)dueNow-=r.sum;
     const unpaidToday=matured>0&&due(matured)===today?scheduled(matured)-(paidBy.get(matured)?.sum||0):0;
-    return {overdue:(dueNow-unpaidToday)/100,total,paid:paid/100,remaining:(cents(total)-paid)/100,paidCount,count,first,
+    if(closedAt(k,today))return {overdue:0,total,paid:paid/100,remaining:0,paidCount,count,first:count+1,nextDue:'',every,amount,row,dueNow:0,paidBy};
+    return {paidBy,overdue:(dueNow-unpaidToday)/100,total,paid:paid/100,remaining:(cents(total)-paid)/100,paidCount,count,first,
       nextDue:first<=count?due(first):'',every,amount,row,dueNow:dueNow/100};
   }
   function blankPlan() { return { amount: 0, count: 0, every: 'month' }; }
@@ -1380,7 +1384,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   function rowHTML(k, s) {
     var st = statusOf(s);
-    var last=(k.txns||[]).reduce((prev,x)=>!prev||x.date>=prev.date?x:prev,null);
+    var last=k.closure?{...k.closure,dir:'got'}:(k.txns||[]).reduce((prev,x)=>!prev||x.date>=prev.date?x:prev,null);
     var sub = last
       ? (last.dir === 'got' ? t('you_got') : t('you_gave')) + ' ' + money(last.amount) + ' \u00B7 ' + fmtShort(last.date)
       : t('no_txn');
@@ -1467,7 +1471,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       (split?'<span>Principal '+money(split.principal)+' · Interest '+money(split.interest)+'</span>':
        k.type==='kandhi'&&tx.opening?'<span>File charge '+money(k.fileCharge)+'</span>':'')+'</div>' +
       '<div class="ta ' + (isGave ? 'red' : 'green') + '">' + money(tx.amount) + '</div>' +
-      '<button class="del" data-action="del-txn" data-k="' + k.id + '" data-t="' + tx.id + '" aria-label="' + esc(t('delete')) + '">' + icon('trash', 16) + '</button>' +
+      (k.closure?'':'<button class="del" data-action="del-txn" data-k="' + k.id + '" data-t="' + tx.id + '" aria-label="' + esc(t('delete')) + '">' + icon('trash', 16) + '</button>') +
       '</div>';
   }
 
@@ -1488,7 +1492,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     const borrowed=k.loanDir==='got';
     const data=[
       [borrowed?'Net received':'Net disbursement',k.instDisbursed],
-      [borrowed?'Total repaid':k.penalties?.length?'EMI collected':'Total collected',s.repaid],
+      [borrowed?'Total repaid':k.closure?'Loan recovered':k.penalties?.length?'EMI collected':'Total collected',s.repaid],
       [borrowed?'Principal repaid':'Principal recovered',s.principalRecovered],
       [borrowed?'Interest paid':'Interest recovered',Math.abs(s.interest)],
       ['Due without interest',Math.abs(s.principal)],
@@ -1507,7 +1511,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var txns = (k.txns || []).slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
     const breakdown=kandhiEntries(k);
     var inst = hasEmiPlan(k) ? installmentInfo(k) : null;
-    var canEmi = emiAvailable(k);
+    var canEmi = !k.closure&&emiAvailable(k);
 
     var instCard = '';
     if (inst) {
@@ -1560,7 +1564,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<section class="detail-hero">' +
       '<div class="who">' + avatar(k.name) + '<div><div style="font-weight:700;font-size:15px">' + esc(k.name) + '</div>' +
       '<div style="font-size:11.5px;opacity:.85">' + esc(typeLabel(k.type)) + (num(k.rate) ? ' \u00B7 ' + esc(rateLabel(k)) : '') + '</div></div></div>' +
-      '<div class="cap" style="margin-top:14px">' + esc(review(k)?'Review old loan':pen.due?'Outstanding incl. penalty':Math.abs(s.net) < 0.005 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
+      '<div class="cap" style="margin-top:14px">' + esc(review(k)?'Review old loan':k.closure?'Foreclosed':pen.due?'Outstanding incl. penalty':Math.abs(s.net) < 0.005 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
       '<div class="amt">' + (db.settings.hide?'••••':money(Math.abs(full))) + '</div>' +
       (k.planVersion?recoveryStats(k,s):'<div class="detail-stats' + (k.type === 'none' ? ' single' : '') + '">' +
       '<div><span>' + esc(t('principal')) + '</span><b>' + money(s.principal) + '</b></div>' +
@@ -1568,13 +1572,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div><span>' + esc(t('interest')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022' : money(s.interest)) + '</b></div>') +
       '</div>')+'</section>' +
 
+      (k.closure?'<div class="card" style="margin-top:12px">'+(db.settings.hide?'Foreclosed · '+fmtDate(k.closure.date):closeSummary(k))+'</div><div class="actions closed"><button class="action" data-action="print" data-k="'+k.id+'">Statement</button><button class="action" data-nav="#/foreclose/'+k.id+'">View closure</button></div>':
       '<div class="actions">' +
       '<button class="action green" data-nav="#/tx/' + k.id + '"><span class="ai">' + icon('plus', 18) + '</span>' + esc(t('add_transaction')) + '</button>' +
       '<button class="action" data-action="print" data-k="' + k.id + '"><span class="ai">' + icon('print', 17) + '</span>' + esc(t('statement')) + '</button>' +
       (canCharge(k)?'<button class="action amber" data-nav="#/penalty/'+k.id+'"><span class="ai">'+icon('plus',17)+'</span>Penalty</button>':scheduledType(k.type)?'':'<button class="action amber" data-action="add-reminder" data-k="' + k.id + '"><span class="ai">' + icon('bell', 17) + '</span>' + esc(t('remind')) + '</button>' ) +
-      (phone ? '<a class="action green" href="https://wa.me/' + esc(waPhone) + '?text=' + encodeURIComponent(waText(k, s)) + '" target="_blank" rel="noopener"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</a>' :
+      (canCharge(k)?'<button class="action fc-btn" data-nav="#/foreclose/'+k.id+'"><span class="ai">'+icon('check',18)+'</span>Foreclosure</button>':phone ? '<a class="action green" href="https://wa.me/' + esc(waPhone) + '?text=' + encodeURIComponent(waText(k, s)) + '" target="_blank" rel="noopener"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</a>' :
         '<button class="action green" data-action="share-text" data-k="' + k.id + '"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</button>') +
-      '</div>' +
+      '</div>') +
 
       (canEmi ? collectionButtons(k) : '') +
 
@@ -1582,7 +1587,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         icon('phone', 17) + '<span class="small">' + esc(k.phone) + '</span>' +
         '<span class="spacer"></span><a class="link small" href="tel:' + esc(phone) + '">' + esc(t('call')) + '</a></div>' : '') +
 
-      instCard + remCard +
+      (k.closure?'':instCard) + remCard +
 
       '<div class="h2">' + esc(t('transactions')) + '</div>' +
       '<div class="card" style="padding:4px 14px">' +
@@ -1593,7 +1598,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       (!k.planVersion && s.earned > 0 ? breakdownHTML(k, s) : '') +
 
       '<div class="btn-row" style="margin-top:16px">' +
-      '<button class="btn soft" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button>' +
+      (k.closure?'':'<button class="btn soft" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button>') +
       '<button class="btn danger" data-action="delete-khata" data-k="' + k.id + '">' + icon('trash', 16) + esc(t('delete')) + '</button>' +
       '</div>' +
       (!scheduledType(k.type) ? '<button class="btn soft block" style="margin-top:10px" data-nav="#/adv/' + k.id + '">' + icon('plus', 17) + esc(t('advance')) + '</button>' : '') +
@@ -1794,6 +1799,135 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     r.allocations=r.items.map(e=>[e.n,Math.round(e.amt*100)]);
     return r;
   }
+  // A foreclosure is one receipt. The original EMIs stay intact for historical statements.
+  function closedAt(k,date){return !!k.closure&&k.closure.date<=(date||todayISO());}
+  function beforeClose(k){return {...k,closure:undefined};}
+  function closingBase(k){
+    const loan=beforeClose(k),inst=k.installments;
+    let earliest=k.startDate,advance='';
+    const include=d=>{if(d>earliest)earliest=d;};
+    for(const x of k.txns)include(x.date);
+    for(const p of k.penalties||[]){include(p.date);for(const x of p.receipts)include(x.date);}
+    const info=installmentInfo(loan,earliest);
+    for(const [n,row] of info.paidBy)if(row.sum>0){
+      const d=info.row(n).due;
+      if(d>advance)advance=d;
+    }
+    include(advance);
+    const s=computeKhata(loan,earliest);
+    const months=k.type==='installment'&&k.instRatePeriod==='month'&&k.instUnits>0?k.instUnits:
+      Math.max(1,Math.ceil(units(inst.count,inst.every,'month',k.startDate,inst.dueDay)));
+    return {earliest,advance,months,monthly:round2(k.instInterest/months),principal:s.principal,
+      interestPaid:s.interest,interest:round2(k.instInterest-s.interest),penalty:penaltyStats(loan,earliest).due,paid:s.repaid};
+  }
+  function closingCalc(k,b,date,term=b.months){
+    const days=daysBetween(k.startDate,date),months=Math.floor(days/30)+1;
+    const target=months>=term?k.instInterest:round2(k.instInterest*months/term);
+    return {days,months,monthly:round2(k.instInterest/term),interest:Math.max(0,round2(target-b.interestPaid))};
+  }
+  function closingBalance(k,asOf){
+    const c=k.closure,s=computeKhata(beforeClose(k),asOf);
+    return {...s,net:0,principal:0,principalRecovered:round2(s.principalRecovered+c.principal),
+      interest:round2(s.interest+c.interest),income:round2((s.fee||0)+s.interest+c.interest),
+      repaid:round2(s.repaid+c.principal+c.interest),taken:round2(s.taken+c.principal+c.interest),lastDate:c.date};
+  }
+  function validClosing(k,c){
+    if(!c||!canCharge(k)||!validDate(c.date)||c.date>todayISO()||typeof c.note!=='string'||!Number.isFinite(c.term)||c.term<=0)return false;
+    const b=closingBase(k);
+    if(c.date<b.earliest||b.principal+b.interest<=0)return false;
+    for(const key of ['principal','interest','penalty']){
+      const v=c[key],w=c[key+'Waived'];
+      if(![v,w].every(n=>Number.isFinite(n)&&n>=0&&round2(n)===n)||round2(v+w)!==b[key])return false;
+    }
+    if(!Number.isFinite(c.amount)||c.amount!==round2(c.principal+c.interest+c.penalty))return false;
+    if(!c.amount)return c.mode==='';
+    if(c.mode!=='mixed')return PART_KEYS.includes(c.mode);
+    return !!c.parts&&Object.entries(c.parts).every(([m,n])=>PART_KEYS.includes(m)&&Number.isFinite(n)&&n>0&&round2(n)===n)&&
+      Object.values(c.parts).reduce((a,n)=>a+Math.round(n*100),0)===Math.round(c.amount*100);
+  }
+  function closeRow(label,value){return '<div class="kv"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
+  function closeSummary(k){
+    const c=k.closure,calc=closingCalc(k,{interestPaid:0},c.date,c.term);
+    return '<section class="fc-summary"><h3>Foreclosed · '+fmtDate(c.date)+'</h3><p>'+calc.days+' days · '+calc.months+' charge month(s) · '+money(calc.monthly)+' per month</p>'+
+      closeRow('Principal received',money(c.principal))+closeRow('Interest received',money(c.interest))+
+      (c.penalty||c.penaltyWaived?closeRow('Penalty received',money(c.penalty)):'')+
+      closeRow('Interest waived',money(c.interestWaived))+(c.principalWaived?closeRow('Principal written off',money(c.principalWaived)):'')+
+      (c.penaltyWaived?closeRow('Penalty waived',money(c.penaltyWaived)):'')+
+      closeRow('Foreclosure receipt',money(c.amount))+closeRow('Total received incl. penalties',money(round2(computeKhata(k).repaid+penaltyStats(k).paid)))+'<p>'+esc(modeText(c))+' '+esc(c.note)+'</p></section>';
+  }
+  function foreclosureView(id){
+    const k=db.khatas.find(x=>x.id===id);
+    if(!canCharge(k))return k?detailView(id):homeView();
+    const head=topbar()+'<main class="pen fc"><div class="page-head"><button class="icon-btn" data-nav="#/khata/'+id+'">'+icon('back')+'</button><h1>Foreclosure</h1></div>'+
+      '<div class="range-identity">'+avatar(k.name)+'<div><b>'+esc(k.name)+'</b><small>'+esc(typeLabel(k.type))+' · Started '+fmtDate(k.startDate)+'</small></div></div>';
+    const end='</main>'+navBar('home');
+    if(k.closure)return head+'<div class="card">'+closeSummary(k)+'<button class="btn soft block" data-action="print" data-k="'+id+'">Print statement</button><button class="btn soft block red" data-action="undo-close" data-k="'+id+'">Reverse foreclosure</button></div>'+end;
+    const b=closingBase(k),today=todayISO();
+    if(!(b.principal+b.interest>0))return head+'<div class="card">All EMIs have been paid. '+(b.penalty?'Use Penalty to collect the remaining amount.':'')+'</div>'+end;
+    if(b.earliest>today)return head+'<div class="card"><b>Advance payment on record</b><p>Foreclosure is available from '+fmtDate(b.earliest)+', after the last prepaid installment falls due.</p></div>'+end;
+    const box=(label,key,n,limit,step='0.01')=>'<label>'+label+'<input class="input" required type="number" inputmode="decimal" name="'+key+'" step="'+step+'" min="'+(key==='term'?'0.000001':'0')+'" max="'+limit+'" value="'+n+'"></label>';
+    const q=closingCalc(k,b,today);
+    return head+'<form id="fc-form" data-k="'+id+'"><div class="card"><b>Loan balance</b>'+
+      closeRow('Net disbursed',money(k.instDisbursed))+closeRow('EMIs received',money(b.paid))+closeRow('Principal left',money(b.principal))+
+      closeRow('Contract interest',money(k.instInterest))+closeRow('Interest already received',money(b.interestPaid))+
+      (k.type==='kandhi'?closeRow('File charge already booked',money(k.fileCharge)):'')+
+      '<label>Foreclosure & receipt date<input class="input" type="date" required name="date" min="'+b.earliest+'" max="'+today+'" value="'+today+'"></label>'+
+      '<div class="fc-period" id="fc-period"></div><p class="hint">Days 0–29 count as one month, 30–59 as two, 60–89 as three. Interest is capped at the contract amount.</p></div>'+
+      '<div class="card"><b>Settlement amounts</b><div class="grid2">'+box('Full term in months','term',b.months,10000000,'any')+
+      box('Principal to collect','principal',b.principal,b.principal)+box('Interest to collect','interest',q.interest,b.interest)+box('Interest waiver','interestWaived',round2(b.interest-q.interest),b.interest)+
+      (b.penalty?box('Penalty to collect','penalty',b.penalty,b.penalty)+box('Penalty waiver','penaltyWaived',0,b.penalty):'')+
+      '</div><p class="hint">Changing the date or term recalculates interest. Adjust either interest or waiver to update the other.</p>'+
+      '<button class="btn soft block" type="button" data-action="fc-reset">Restore automatic amounts</button></div>'+
+      '<div id="fc-total" class="fc-total" aria-live="polite"></div>'+
+      '<div class="card"><label>Payment mode<select class="input" name="mode" required id="pay-mode"><option value="">Choose payment mode</option>'+payOptions('',false)+'</select></label>'+
+      mixedBoxHTML()+'<label>Note or payment reference<input class="input" name="note" maxlength="180" placeholder="Optional"></label>'+
+      '<p class="hint">Saving records one payment and closes all remaining EMIs. Waivers are excluded from income.</p>'+
+      '<button class="btn primary block" id="fc-save" type="submit">Review & close loan</button></div></form>'+end;
+  }
+  function refreshClosing(f,src){
+    const k=db.khatas.find(x=>x.id===f.dataset.k);if(!canCharge(k)||k.closure)return;
+    const b=f._base||(f._base=closingBase(k)),e=f.elements,date=e.date.value;
+    const set=(name,n)=>{if(e[name])e[name].value=String(round2(n));};
+    if(src==='reset'){e.term.value=b.months;set('principal',b.principal);set('penalty',b.penalty);set('penaltyWaived',0);}
+    const term=+e.term.value;
+    const ok=validDate(date)&&date>=b.earliest&&date<=todayISO()&&term>0&&Number.isFinite(term);
+    const q=ok?closingCalc(k,b,date,term):null;
+    $('#fc-period').textContent=q?q.days+' days · '+q.months+' month(s) · '+money(q.monthly)+' / month · Suggested interest now '+money(q.interest):'Check the date and term. Earliest date is '+fmtDate(b.earliest);
+    if(q&&['date','term','reset'].includes(src)){set('interest',q.interest);set('interestWaived',b.interest-q.interest);}
+    for(const name of ['interest','penalty']){
+      if(src===name)set(name+'Waived',b[name]-Number(e[name].value));
+      if(src===name+'Waived')set(name,b[name]-Number(e[name+'Waived'].value));
+    }
+    const c={date,term,note:e.note.value.trim(),mode:e.mode.value};
+    let good=ok;
+    for(const name of ['principal','interest','interestWaived','penalty','penaltyWaived']){
+      const field=e[name];c[name]=field?Number(field.value):0;
+      if(field&&(field.value===''||c[name]<0||!Number.isFinite(c[name])||round2(c[name])!==c[name]))good=false;
+    }
+    c.principalWaived=round2(b.principal-c.principal);
+    if(c.principalWaived<0||round2(c.interest+c.interestWaived)!==b.interest||round2(c.penalty+c.penaltyWaived)!==b.penalty)good=false;
+    c.amount=round2(c.principal+c.interest+c.penalty);
+    e.mode.required=c.amount>0;e.mode.disabled=!e.mode.required;
+    if(!c.amount)c.mode='';
+    $('#mixed-box').style.display=c.mode==='mixed'?'block':'none';
+    if(c.mode==='mixed')updateMixedTotal();
+    const split=c.amount?paymentParts(f,c.mode,c.amount):{};
+    if(split.parts)c.parts=split.parts;
+    $('#fc-total').innerHTML=good?'<small>FINAL AMOUNT TO COLLECT</small><strong>'+money(c.amount)+'</strong>'+
+      'Interest waived '+money(c.interestWaived)+(b.penalty?' · Penalty waived '+money(c.penaltyWaived):'')+
+      (c.principalWaived?'<p>Principal write-off '+money(c.principalWaived)+'</p>':'')+
+      (split.error?'<p>'+esc(split.error)+'</p>':''):'Check the amounts, date and term. Each amount must stay within its balance.';
+    $('#fc-save').disabled=!good||!!split.error;
+    if(good&&!split.error)return c;
+  }
+  function saveClosing(f){
+    if(f._saved)return;
+    const k=db.khatas.find(x=>x.id===f.dataset.k),c=refreshClosing(f);
+    if(!c||!validClosing(k,c))return toast('Review the date, balance and payment split.');
+    if(c.principalWaived&&!confirm('Write off '+money(c.principalWaived)+' of unpaid principal? This is a loss, not a collection.'))return;
+    if(!confirm('Close '+k.name+' on '+fmtDate(c.date)+'?\nPayment received '+money(c.amount)+' · '+modeText(c)+'\nPrincipal '+money(c.principal)+' · Interest '+money(c.interest)+' · Penalty '+money(c.penalty)+'\nInterest waived '+money(c.interestWaived)+' · Penalty waived '+money(c.penaltyWaived)+'\nRemaining balance '+money(0)))return;
+    k.closure=c;save();f._saved=true;go('#/khata/'+k.id);toast('Loan foreclosed');
+  }
   function canCharge(k){return k && scheduledType(k.type)&&k.loanDir!=='got'&&!!k.planVersion;}
   function penaltyStats(k,to=todayISO()){
     let charged=0,paid=0;
@@ -1801,6 +1935,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       charged+=Math.round(p.amount*100);
       for(const x of p.receipts)if(x.date<=to)paid+=Math.round(x.amount*100);
     }
+    if(closedAt(k,to))return {charged:charged/100,paid:round2(paid/100+k.closure.penalty),due:0};
     return {charged:charged/100,paid:paid/100,due:(charged-paid)/100};
   }
   function withPenalty(k,asOf){
@@ -1867,7 +2002,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function savePenalty(f){
     if(f._saved)return;
     const {k:id,op,p:pid,r:rid}=f.dataset,k=db.khatas.find(a=>a.id===id);
-    if(!canCharge(k))return;
+    if(!canCharge(k)||k.closure)return;
     const list=k.penalties||[],p=list.find(a=>a.id===pid);
     if(op!=='add'&&!p)return toast('Entry unavailable.');
     const v=penaltyStats({penalties:p?[p]:[]});
@@ -1905,7 +2040,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           left=round2(left-(x?.amount||0));
           return '<tr><td>'+fmtDate(p.date)+'</td><td>'+esc(p.note||'Late payment')+'</td><td>'+(i?'—':money(p.amount))+'</td><td>'+(x?fmtDate(x.date):'—')+'</td><td>'+(x?esc(modeText(x)+' '+x.note):'—')+'</td><td>'+money(x?.amount||0)+'</td><td>'+money(left)+'</td></tr>';
         }).join('');
-      }).join('')+'<tr class="grand"><td colspan="2">Total</td><td>'+money(v.charged)+'</td><td colspan="2"></td><td>'+money(v.paid)+'</td><td>'+money(v.due)+'</td></tr></tbody></table>';
+      }).join('')+(k.closure?'<tr><td colspan="3">Foreclosure · waived '+money(k.closure.penaltyWaived)+'</td><td>'+fmtDate(k.closure.date)+'</td><td>Included in closure receipt</td><td>'+money(k.closure.penalty)+'</td><td>'+money(0)+'</td></tr>':'')+'<tr class="grand"><td colspan="2">Total</td><td>'+money(v.charged)+'</td><td colspan="2"></td><td>'+money(v.paid)+'</td><td>'+money(v.due)+'</td></tr></tbody></table>';
   }
   function rangeView(id){
     const k=db.khatas.find(x=>x.id===id);
@@ -1982,7 +2117,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function saveRange(form){
     if(form._saved)return;
     const k=db.khatas.find(x=>x.id===form.dataset.k);
-    if(!k||!scheduledType(k.type)||!k.planVersion)return;
+    if(!k||k.closure||!scheduledType(k.type)||!k.planVersion)return;
     const r=rangeValues(form,k),mode=form.elements.mode.value;
     const split=paymentParts(form,mode,r.amount);
     if(r.error||split.error){refreshRange(form);return toast(r.error||split.error);}
@@ -2122,7 +2257,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       months.push({ key: d.getFullYear() + '-' + pad(d.getMonth() + 1), gave: 0, got: 0 });
     }
     db.khatas.forEach(function (k) {
-      (k.txns || []).concat((k.penalties||[]).flatMap(p=>p.receipts)).forEach(function (t) {
+      (k.txns || []).concat(k.closure?[k.closure]:[],(k.penalties||[]).flatMap(p=>p.receipts)).forEach(function (t) {
         var mk = monthKey(t.date);
         var m = months.filter(function (x) { return x.key === mk; })[0];
         if (m) { if (t.dir === 'gave') m.gave += num(t.amount); else m.got += num(t.amount); }
@@ -2251,12 +2386,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   /* ---------- sheet ---------- */
   function sheetView(k) {
+    if(k.closure)return '<div class="overlay" data-action="close-sheet"><div class="sheet"><div class="grab"></div><h3>'+esc(k.name)+'</h3><button class="sheet-item" data-nav="#/foreclose/'+k.id+'">View foreclosure</button><button class="sheet-item" data-action="print" data-k="'+k.id+'">Statement</button></div></div>';
     return '<div class="overlay" data-action="close-sheet"><div class="sheet">' +
       '<div class="grab"></div><h3>' + esc(k.name) + '</h3>' +
       '<button class="sheet-item" data-nav="#/tx/' + k.id + '"><span class="si">' + icon('plus', 17) + '</span>' + esc(t('add_transaction')) + '</button>' +
       '<button class="sheet-item" data-action="print" data-k="' + k.id + '"><span class="si">' + icon('print', 17) + '</span>' + esc(t('statement')) + '</button>' +
       (canCharge(k)?'<button class="sheet-item" data-nav="#/penalty/'+k.id+'"><span class="si">'+icon('plus',17)+'</span>Penalty</button>':scheduledType(k.type)?'':'<button class="sheet-item" data-action="add-reminder" data-k="' + k.id + '"><span class="si">' + icon('bell', 17) + '</span>' + esc(t('add_reminder')) + '</button>' ) +
       '<button class="sheet-item" data-nav="#/edit/' + k.id + '"><span class="si">' + icon('edit', 17) + '</span>' + esc(t('edit')) + '</button>' +
+      (canCharge(k)?'<button class="sheet-item" data-nav="#/foreclose/'+k.id+'">Foreclosure · Early settlement</button>':'')+
       '<button class="sheet-item" data-action="settle" data-k="' + k.id + '"><span class="si">' + icon('check', 17) + '</span>' + esc(t('settle')) + '</button>' +
       '<button class="sheet-item danger" data-action="delete-khata" data-k="' + k.id + '"><span class="si">' + icon('trash', 17) + '</span>' + esc(t('delete')) + '</button>' +
       '</div></div>';
@@ -2316,7 +2453,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     for(let n=1;n<=info.count;n++){
       const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
       const last=parts.length?parts[parts.length-1].x.date:'';
-      const status=!e.amt?(last>e.due?'Paid late':last<e.due?'Paid early':'Paid'):
+      const status=k.closure&&e.amt?(e.paid?'Partial · Closed':'Closed'):!e.amt?(last>e.due?'Paid late':last<e.due?'Paid early':'Paid'):
         (e.paid?'Partial':'')+(e.paid?' · ':'')+(e.due<now?'Overdue':e.due===now?'Due today':'Upcoming');
       const lines=fn=>parts.map(fn).join('<br>')||'—';
       const mode=({x})=>esc(x.mode==='mixed'?mixedKeys(x).map(shortMode).join(' + ')||'Mixed':
@@ -2324,7 +2461,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       rows.push('<tr data-installment="'+n+'"><td>'+n+'</td><td>'+fmtDate(e.due)+'</td>'+
         '<td class="r">'+m(e.value)+'</td><td>'+lines(({x})=>fmtDate(x.date))+'</td>'+
         '<td class="r">'+lines(({part,principal,interest})=>m(part/100)+(isK?'<br><small>P '+m(principal)+'<br>I '+m(interest)+'</small>':''))+'</td><td>'+lines(mode)+'</td>'+
-        '<td class="r">'+m(e.amt)+'</td><td class="'+(!e.amt?'done':e.due<now?'late':'')+'">'+status+'</td></tr>');
+        '<td class="r">'+m(k.closure?0:e.amt)+'</td><td class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+'</td></tr>');
     }
     return '<article class="stmt repayment"><div class="sh"><div><h1>'+esc(db.settings.business||'ByajKhata')+
       '</h1><strong>'+(isK?'Kandhi statement':'Installment statement')+'</strong></div><div class="r">'+(borrowed?'Loan taken':'Loan given')+
@@ -2332,20 +2469,21 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="identity"><b>'+esc(k.name)+'</b> '+esc(k.phone||'')+' &nbsp; · &nbsp; Start '+fmtDate(k.startDate)+
       ' &nbsp; · &nbsp; '+esc(freq)+' &nbsp; · &nbsp; '+info.count+' installments</div>'+
       '<div class="figures">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Net received':'Net disbursed',money(k.instDisbursed))+
-      metric('Contracted interest',money(k.instInterest))+metric('Total repayment',money(info.total))+
-      metric(borrowed?'Total repaid':k.penalties?.length?'EMI collected':'Total collected',money(info.paid))+metric(borrowed?'Interest paid':'Interest recovered',money(Math.abs(s.interest)))+
+      metric('Contracted interest',money(k.instInterest))+metric(k.closure?'Original scheduled total':'Total repayment',money(info.total))+
+      metric(borrowed?'Total repaid':k.closure?'EMIs before closure':k.penalties?.length?'EMI collected':'Total collected',money(info.paid))+metric(borrowed?'Interest paid':'Interest recovered',money(Math.abs(s.interest)))+
       metric('Due without interest',money(Math.abs(s.principal)))+metric('Due with interest',money(info.remaining))+
       (isK?metric('File charge deducted',money(s.fee))+metric('Principal recovered',money(s.principalRecovered))+
-      metric('Interest remaining',money(round2(k.instInterest-s.interest)))+metric(s.repaid?'Total income to date':'Income from EMIs',money(s.repaid?round2(s.income+penaltyStats(k).paid):0)):'')+'</div>'+
+      metric('Interest remaining',money(k.closure?0:round2(k.instInterest-s.interest)))+metric(s.repaid?'Total income to date':'Income from EMIs',money(s.repaid?round2(s.income+penaltyStats(k).paid):0)):'')+'</div>'+
       (isK?'<p>Received amounts include principal (P) and interest (I). The file charge was deducted at disbursement.</p>':'')+
-      '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(info.count-info.paidCount)+' remaining</b>'+
+      (k.closure?closeSummary(k):'')+
+      '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(k.closure?0:info.count-info.paidCount)+' remaining</b>'+
       '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span><span>Next unpaid EMI <b>'+(fmtDate(info.nextDue)||'—')+'</b></span></div>'+
       '<table><colgroup>'+[5,14,12,14,12,16,12,15].map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
       '<thead><tr><th colspan="8" class="sheet-id">'+esc(k.name)+' &nbsp; · &nbsp; '+fmtDate(k.startDate)+' &nbsp; · &nbsp; '+info.count+' installments &nbsp; · &nbsp; As of '+fmtDate(now)+'</th></tr><tr><th>No.</th><th>Due date</th><th class="r">EMI</th><th>Actual paid date</th><th class="r">'+(borrowed?'Paid':'Received')+
       '</th><th>Payment mode</th><th class="r">Unpaid</th><th>Status</th></tr></thead><tbody>'+rows.join('')+
       '<tr class="grand"><td colspan="2">Total</td><td class="r">'+m(info.total)+'</td><td></td><td class="r">'+m(info.paid)+
       '</td><td></td><td class="r">'+m(info.remaining)+'</td><td>'+info.count+' EMIs</td></tr></tbody></table>'+
-      '<p>Unpaid amounts include future installments. '+(isK?'Interest is recognized proportionally as payments are received.':'Payments reduce principal first. Only the excess is counted as interest.')+'</p>'+penaltyStatement(k,info.remaining)+'</article>';
+      (k.closure?'<p>EMI rows show payments before foreclosure. Closed rows carry no further dues. The final receipt is shown separately.</p>':'<p>Unpaid amounts include future installments. '+(isK?'Interest is recognized proportionally as payments are received.':'Payments reduce principal first. Only the excess is counted as interest.')+'</p>')+penaltyStatement(k,info.remaining)+'</article>';
   }
   function khataStatement(k, s) {
     if(scheduledType(k.type) && hasEmiPlan(k))return repaymentStatement(k,s);
@@ -2417,12 +2555,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   const products={installment:'Installment',kandhi:'Kandhi',simple:'Simple interest',compound:'Compound',none:'No interest'};
   const metrics={
     disbursed:'Net disbursement',collection:'Total collected',principal:'Principal recovered',cashInterest:'Interest collected',
-    penDue:'Due penalty',penPaid:'Penalty recovered',fees:'File charge income',income:'Recognized income',issued:'New loans',accrual:'Interest accrued',
+    closedLoans:'Loans foreclosed',interestWaived:'Interest waived',penaltyWaived:'Penalty waived',principalWaived:'Principal written off',penDue:'Due penalty',penPaid:'Penalty recovered',fees:'File charge income',income:'Recognized income',issued:'New loans',accrual:'Interest accrued',
     balance:'Outstanding balance',capital:'Principal outstanding',due:'Unpaid through date',late:'Overdue EMIs',active:'Open loans',
     borrowed:'Borrowed / advances in',repaid:'Repayments out',payable:'Balance payable',review:'Review required'
   };
   const snapshots=['penDue','balance','capital','due','late','active','payable','review'];
-  const countKeys=['issued','active','review'];
+  const countKeys=['closedLoans','issued','active','review'];
   const rules={
     installment:'Principal first. Income starts after net disbursement is recovered.',
     kandhi:'File charges at issue plus the interest share of each receipt.',
@@ -2455,6 +2593,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         const s=computeKhata(k,to),take=k.loanDir==='got',isK=k.type==='kandhi';
         if(take)item.payable=Math.max(0,-s.net);
         else{
+          if(closedAt(k,to)){
+            const c=k.closure;
+            add({...c,note:'Foreclosure · '+c.note},{closedLoans:1,interestWaived:c.interestWaived,penaltyWaived:c.penaltyWaived,principalWaived:c.principalWaived,principal:c.principal,cashInterest:c.interest,penPaid:c.penalty,income:round2(c.interest+c.penalty),collection:c.amount});
+          }
           item.penDue=penaltyStats(k,to).due;
           item.balance=round2(Math.max(0,s.net)+item.penDue);item.capital=Math.max(0,s.principal);item.active=+(item.balance>0);
           for(const p of k.penalties||[])for(const x of p.receipts)add({...x,note:'Penalty · '+fmtDate(p.date)+' · '+(x.note||p.note)},{penPaid:x.amount,income:x.amount,collection:x.amount});
@@ -2504,12 +2646,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
   function dashReport(d,key){
     if(!key){
-      const fields=['disbursed','collection','principal','cashInterest','fees','penDue','penPaid','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review'];
+      const fields=['disbursed','collection','principal','cashInterest','fees','penDue','penPaid','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review',...(d.totals.closedLoans?['closedLoans','interestWaived','penaltyWaived','principalWaived']:[])];
       const names=['Account','Phone','Product',...fields.map(x=>metrics[x])];
       return {title:'Portfolio overview',names,rows:d.accounts.map(a=>[a.k.name,a.k.phone||'',products[a.k.type],...fields.map(x=>a[x])]),sum:['Total','','',...fields.map(x=>d.totals[x])]};
     }
     const rows=dashRows(d,key),byAccount=snapshots.includes(key)||['income','accrual'].includes(key);
-    const extras=key==='income'?['cashInterest','accrual','fees','penPaid']:key==='collection'?['principal','cashInterest','penPaid']:key==='issued'?['disbursed']:key==='disbursed'?['fees']:key==='active'?['balance']:[];
+    const extras=key==='closedLoans'?['collection','interestWaived','penaltyWaived','principalWaived']:key==='income'?['cashInterest','accrual','fees','penPaid']:key==='collection'?['principal','cashInterest','penPaid']:key==='issued'?['disbursed']:key==='disbursed'?['fees']:key==='active'?['balance']:[];
     const names=['Account','Phone','Product',byAccount?'As of':'Date',byAccount?'Next unpaid EMI':'Payment mode',...extras.map(x=>metrics[x]),metrics[key]];
     const result=rows.map(r=>[r.k.name,r.k.phone||'',products[r.k.type],byAccount?d.to:r.x.date,byAccount?r.next||'':modeText(r.x)||'—',...extras.map(x=>r[x]||0),r[key]]);
     return {names,title:metrics[key],rows:result,sum:['Total','','','','',...[...extras,key].map(x=>round2(rows.reduce((t,r)=>t+(r[x]||0),0)))]};
@@ -2538,7 +2680,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         const sub=x?[fmtDate(x.date),modeText(x),x.note].filter(Boolean).join(' · '):
          key==='income'?(scheduledType(k.type)?'Interest '+money(a.cashInterest)+' · Fees '+money(a.fees)+' · Penalties '+money(a.penPaid):'Accrued '+money(a.accrual)):
          a.next?'Next unpaid '+fmtDate(a.next):'As of '+fmtDate(d.to);
-        const split=key==='collection'&&a.penPaid?'Penalty '+money(a.penPaid):key==='collection'?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest):
+        const split=key==='closedLoans'?'Received '+money(a.collection)+' · Interest waived '+money(a.interestWaived):key==='collection'&&x?.principalWaived!==undefined?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest)+' · Penalty '+money(a.penPaid):key==='collection'&&a.penPaid?'Penalty '+money(a.penPaid):key==='collection'?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest):
           key==='disbursed'&&a.fees?'File charge '+money(a.fees):'';
         return '<button class="drow"  data-nav="#/khata/'+k.id+'"><span><b>'+esc(k.name)+'</b> <em>'+products[k.type]+'</em><small>'+esc(k.phone||'')+' '+(hidden?'':esc(sub))+'</small>'+(split&&!hidden?'<small>'+esc(split)+'</small>':'')+'</span><strong>'+show(key,a[key])+icon('chev',15)+'</strong></button>';
       }).join('');
@@ -2561,6 +2703,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       (v.review?'<button class="dwarn" '+link('review')+'>'+v.review+' legacy plans excluded. Review loans →</button>':'')+
       '<h2>Activity <small>Selected period</small></h2><div class="dgrid">'+card('disbursed','Cash issued after deductions')+card('collection','Actual receipts')+card('income','Interest, fees & received penalties')+card('issued','First loan issue per khata')+'</div>'+
       (['all','installment','kandhi'].includes(ds.product)?'<h2>Penalties</h2><div class="dgrid">'+card('penDue','Unpaid at period end')+card('penPaid','Received in selected period')+'</div>':'')+
+      (['all','installment','kandhi'].includes(ds.product)?'<h2>Foreclosures <small>Selected period</small></h2><div class="dgrid">'+card('closedLoans','View settlement receipts')+card('interestWaived','Excluded from income')+(v.penaltyWaived||v.principalWaived?card('penaltyWaived')+card('principalWaived'):'')+'</div>':'')+
       '<h2>Recovery & income</h2><div class="dgrid">'+card('principal')+card('cashInterest','Part of collections')+card('fees','Kandhi · At issue')+card('accrual','Simple & compound')+'</div>'+
       '<h2>Balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('balance','Includes interest & due penalties')+card('due','Scheduled EMIs only')+card('late','Excludes today')+'</div>'+
       '<h2>Product breakdown <small>Select a figure</small></h2><section class="dlist"><div class="dcolumns"><span>Khata</span><span>Disbursed</span><span>Collected</span><span>Income</span><span>Outstanding</span></div>'+groupRows+'</section>'+
@@ -2630,7 +2773,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function makePDF(report){
     const canvas=document.createElement('canvas');canvas.width=1684;canvas.height=1190;
     const ctx=canvas.getContext('2d'),pages=[],all=report.rows.concat([report.sum]),size=21;
-    const blocks=report.names.length>10?[[0,1,2,3,4,5,6,9],[0,1,2,7,8,10,11,12,13],[0,1,2,14,15,16,17,18,19,20,21]]:[report.names.map((_,n)=>n)];
+    const blocks=report.names.length>10?[[0,1,2,3,4,5,6,9],[0,1,2,7,8,10,11,12,13],[0,1,2,14,15,16,17,18,19,20,21],...(report.names.length===26?[[0,1,2,22,23,24,25]]:[])]:[report.names.map((_,n)=>n)];
     const pageCount=blocks.length*Math.ceil(all.length/size);
     function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
     function label(value,x,y,w,px,bold,color,right=false){
@@ -2639,7 +2782,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     for(const [groupIndex,cols] of blocks.entries())for(let start=0;start<all.length;start+=size){
       rect(0,0,1684,1190,'white');rect(52,52,9,91,'#08796f');
-      label(report.title+(blocks.length>1?'   /   '+['Cash flow','Income and balances','Activity and borrowings'][groupIndex]:''),82,91,1350,37,true,'#0e314d');
+      label(report.title+(blocks.length>1?'   /   '+['Cash flow','Income and balances','Activity and borrowings','Foreclosures'][groupIndex]:''),82,91,1350,37,true,'#0e314d');
       label(report.subtitle,82,133,1420,22,false,'#45637b');
       label((pages.length+1)+' / '+pageCount,1450,90,170,21,true,'#08796f',true);
       const weights=cols.map(j=>j===0?1.7:report.names[j]==='Payment mode'?1.65:1);
@@ -2702,7 +2845,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     const board=r.name==='dashboard'||!location.hash;
     if(!board)ds.cache=null;
     if(app.classList)app.classList.toggle('wide',board);
-    if(board)html=dashboardView(r.id);
+    if(['edit','tx','adv','emi','range','penalty'].includes(r.name)&&db.khatas.some(k=>k.id===r.id&&k.closure))html=foreclosureView(r.id);
+    else if(r.name==='foreclose'&&r.id)html=foreclosureView(r.id);
+    else if(board)html=dashboardView(r.id);
     else if (r.name === 'khata' && r.id) html = detailView(r.id);
     else if (r.name === 'add') html = khataFormView(null);
     else if (r.name === 'edit' && r.id) html = khataFormView(r.id);
@@ -2718,6 +2863,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     else html = homeView();
     app.innerHTML = html;
     renderModal();
+    const cf=$('#fc-form');if(cf)refreshClosing(cf);
     const rangeForm=$('#range-form');if(rangeForm)refreshRange(rangeForm);
     var planForm=$('#khata-form');
     if(planForm){
@@ -2877,6 +3023,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var kid = act.getAttribute('data-k');
     var k = kid ? db.khatas.filter(function (x) { return x.id === kid; })[0] : null;
 
+    if(a==='fc-reset'){refreshClosing($('#fc-form'),'reset');return;}
+    if(a==='undo-close'&&k?.closure){
+      if(!confirm('Reverse the entire foreclosure of '+money(k.closure.amount)+' for '+k.name+'? This restores the previous loan, penalty balances and schedule.'))return;
+      delete k.closure;save();go('#/khata/'+k.id);toast('Loan reopened');return;
+    }
+    if(k?.closure&&['save-collection','settle','del-txn'].includes(a))return toast('Reverse the foreclosure first.');
     if(a==='more-accounts'){state.listLimit=(state.listLimit||60)+60;render();return;}
     if(a==='toggle-search'&&(!location.hash||parseHash().name!=='home')){state.showSearch=true;go('#/');return;}
     if (a === 'toggle-search') {
@@ -2977,9 +3129,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if (a === 'export-csv') {
       if (!db.khatas.length) { toast(t('no_data')); return; }
-      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split','Kandhi file charge','Kandhi principal recovered','Kandhi interest recovered','Kandhi income','Penalty charged','Penalty recovered','Penalty ID']];
+      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split','Kandhi file charge','Kandhi principal recovered','Kandhi interest recovered','Kandhi income','Penalty charged','Penalty recovered','Penalty ID','Closure principal','Closure interest','Principal written off','Interest waived','Penalty waived']];
       db.khatas.forEach(function (kk) {
         const splits=kandhiEntries(kk);
+        if(kk.closure){
+          const c=kk.closure,isK=kk.type==='kandhi';
+          out.push([kk.name,kk.type,c.date,'Foreclosure',c.amount,c.note,c.mode,mixedParts(c),'',isK?c.principal:'',isK?c.interest:'',isK?c.interest:'','',c.penalty,'',c.principal,c.interest,c.principalWaived,c.interestWaived,c.penaltyWaived]);
+        }
         for(const p of kk.penalties||[]){
           out.push([kk.name,kk.type,p.date,'Penalty charged','',p.note,'','','','','','',p.amount,'',p.id]);
           for(const x of p.receipts)out.push([kk.name,kk.type,x.date,'Penalty received',x.amount,x.note,x.mode,mixedParts(x),'','','','','',x.amount,p.id]);
@@ -2989,7 +3145,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           out.push([kk.name, kk.type, x.date, x.dir, x.amount, x.note || '', (x.mode || ''), mixedParts(x),fee,share?.principal??'',share?.interest??'',share?.interest??fee,'','','']);
         });
       });
-      var csv = '\uFEFF'+out.map(function (r) { return r.map(function (v) { return '"' + String(v??'').replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
+      var csv = '\uFEFF'+out.map(function (r) { while(r.length<out[0].length)r.push('');return r.map(function (v) { return '"' + String(v??'').replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
       downloadFile('byajkhata-' + todayISO() + '.csv', csv, 'text/csv');
       toast(t('saved')); return;
     }
@@ -3021,6 +3177,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   });
 
   document.addEventListener('change', function (e) {
+    const cf=closest(e.target,'#fc-form');if(cf){refreshClosing(cf,e.target.name);return;}
     const rangeForm=closest(e.target,'#range-form');
     if(rangeForm){
       if(e.target.name!=='note')refreshRange(rangeForm,['paidDate','rangeFrom','rangeTo'].includes(e.target.name));
@@ -3076,6 +3233,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   });
 
   document.addEventListener('input', function (e) {
+    const cf=closest(e.target,'#fc-form');if(cf){refreshClosing(cf,e.target.name);return;}
     const rangeForm=closest(e.target,'#range-form');
     if(rangeForm){
       if(e.target.name!=='note')refreshRange(rangeForm,['paidDate','rangeFrom','rangeTo'].includes(e.target.name));
@@ -3107,6 +3265,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   document.addEventListener('submit', function (e) {
     var f = e.target;
+    if(f.id==='fc-form'){e.preventDefault();saveClosing(f);return;}
     if(f.id==='pen-form'){e.preventDefault();savePenalty(f);return;}
     if(f.id==='range-form'){e.preventDefault();saveRange(f);return;}
     if(f.id==='d-dates'){
@@ -3124,6 +3283,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var id = f.getAttribute('data-id');
       var k = id ? db.khatas.filter(function (x) { return x.id === id; })[0] : null;
 
+      if(k?.closure)return toast('Reverse the foreclosure first.');
       var op=opening(k), plan=updateInstHint();
       const loanDirection=type==='kandhi'?'gave':String(fd.get('loanDir')||'gave');
       if(k && k.txns.length && type!==k.type && [type,k.type].some(scheduledType))return toast('Create a separate khata for this loan.');
@@ -3218,7 +3378,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       e.preventDefault();if(f._saved)return;
       var kid = f.getAttribute('data-k');
       var kk = db.khatas.filter(function (x) { return x.id === kid; })[0];
-      if (!kk) return;
+      if (!kk||kk.closure) return;
       var fdd = new FormData(f);
       var amount = round2(num(fdd.get('amount')));
       if (amount <= 0) { toast(t('amount')); return; }
