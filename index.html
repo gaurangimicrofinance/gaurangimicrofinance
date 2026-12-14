@@ -487,6 +487,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 .bulk-choice{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 0}
 .bulk-choice input{width:17px;height:17px;accent-color:#05675d}
 
+.pen .card,.pen .btn{margin-top:12px}.pen .btn{font-size:13px;padding:11px 8px}.pen label{display:block;font-size:13px;font-weight:600;margin:16px 0 6px}.pen label .input{display:block;width:100%;min-width:0;margin-top:6px}.pen .card{overflow-wrap:anywhere}.penreceipt{border-top:1px solid var(--line);margin-top:14px;padding-top:8px;font-size:13px}.pen .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.pen .stat{overflow-wrap:anywhere}.pen .btn.red{color:#b42318;background:#fff2ef}
 </style>
 </head>
 <body>
@@ -503,7 +504,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -786,7 +787,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     for(const k of data.khatas){
       check(typeof k.name==='string'&&['none','simple','compound','installment','kandhi'].includes(k.type)&&Array.isArray(k.txns));
       check(!k.startDate||validDate(k.startDate));
-      k.reminders=k.reminders||[];check(Array.isArray(k.reminders));unique(k.reminders);unique(k.txns);
+      k.reminders=k.reminders||[];check(Array.isArray(k.reminders));checkPenalties(k,check,unique);unique(k.reminders);unique(k.txns);
       for(const r of k.reminders)check(validDate(r.date));
       for(const x of k.txns){
         check(validDate(x.date)&&['gave','got'].includes(x.dir)&&Number.isFinite(x.amount)&&x.amount>=0);
@@ -1011,14 +1012,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   function totals(asOf,cache) {
-    var get = 0, give = 0, interest = 0, fees=0, kandhiEarned=0;
+    var get = 0, give = 0, interest = 0, fees=0, penaltyPaid=0, penaltyDue=0, kandhiEarned=0,kandhiPen=0;
     db.khatas.forEach(function (k) {
-      var s = computeKhata(k, asOf);if(cache)cache[k.id]=s;
+      var s = withPenalty(k, asOf);penaltyPaid+=s.pen.paid;penaltyDue+=s.pen.due;if(cache)cache[k.id]=s;
       if (s.net > 0) get += s.net; else give += -s.net;
       interest += Math.max(0, s.earned??s.interest);
-      if(k.type==='kandhi'){fees+=s.fee;kandhiEarned+=s.interest;}
+      if(k.type==='kandhi'){fees+=s.fee;kandhiEarned+=s.interest;kandhiPen+=s.pen.paid;}
     });
-    return { get: round2(get), give: round2(give), net: round2(get - give), fees:round2(fees), kandhiInterest:round2(kandhiEarned), kandhiIncome:round2(fees+kandhiEarned),income:round2(interest+fees), interest: round2(interest) };
+    return { get: round2(get), give: round2(give), net: round2(get - give), fees:round2(fees), kandhiInterest:round2(kandhiEarned), kandhiPen:round2(kandhiPen),kandhiIncome:round2(fees+kandhiEarned+kandhiPen),penaltyPaid:round2(penaltyPaid),penaltyDue:round2(penaltyDue),income:round2(interest+fees+penaltyPaid), interest: round2(interest) };
   }
 
   // Work in paise. Reserve explicitly numbered payments before allocating
@@ -1401,7 +1402,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var memo = Object.create(null);
     var tt = totals(undefined,memo);
     var q = state.query.trim().toLowerCase();
-    function sumOf(k) { return memo[k.id] || (memo[k.id] = computeKhata(k)); }
+    function sumOf(k) { return memo[k.id] || (memo[k.id] = withPenalty(k)); }
     var list = db.khatas.filter(function (k) {
       if(q && !q.split(/\s+/).every(token=>(k.name+' '+(k.phone||'')).toLowerCase().includes(token)))return false;
       var st = statusOf(sumOf(k));
@@ -1487,13 +1488,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     const borrowed=k.loanDir==='got';
     const data=[
       [borrowed?'Net received':'Net disbursement',k.instDisbursed],
-      [borrowed?'Total repaid':'Total collected',s.repaid],
+      [borrowed?'Total repaid':k.penalties?.length?'EMI collected':'Total collected',s.repaid],
       [borrowed?'Principal repaid':'Principal recovered',s.principalRecovered],
       [borrowed?'Interest paid':'Interest recovered',Math.abs(s.interest)],
       ['Due without interest',Math.abs(s.principal)],
-      ['Due with interest',Math.abs(s.net)]
+      [k.penalties?.length?'EMI due incl. interest':'Due with interest',Math.abs(s.net)]
     ];
-    if(k.type==='kandhi')data.push(['File charge income',s.fee],s.repaid>0?['Total income to date',s.income]:['Income from EMIs',0]);
+    if(k.type==='kandhi')data.push(['File charge income',s.fee],s.repaid>0?['Total income to date',round2(s.income+penaltyStats(k).paid)]:['Income from EMIs',0]);
+    if(canCharge(k)){const v=penaltyStats(k);data.push(['Due penalty',v.due],['Penalty recovered',v.paid]);}
     return '<div class="detail-stats recovery">'+data.map(([label,v])=>
       '<div><span>'+label+'</span><b>'+(db.settings.hide?'••••':money(v))+'</b></div>').join('')+'</div>';
   }
@@ -1501,7 +1503,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var k = db.khatas.filter(function (x) { return x.id === id; })[0];
     if (!k) { location.hash = '#/'; return ''; }
     var s = computeKhata(k);
-    var isGet = s.net >= 0;
+    const pen=penaltyStats(k),full=round2(s.net+pen.due);var isGet = full >= 0;
     var txns = (k.txns || []).slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
     const breakdown=kandhiEntries(k);
     var inst = hasEmiPlan(k) ? installmentInfo(k) : null;
@@ -1535,7 +1537,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '</div>';
     }
 
-    var rems = (k.reminders || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var rems = (scheduledType(k.type)?[]:k.reminders || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var remCard = rems.length ? '<div class="card" style="margin-top:12px"><div class="card-title">' + esc(t('reminder')) + '</div>' +
       rems.map(function (r) {
         var cls = r.done ? 'ok' : (r.date < todayISO() ? 'over' : 'warn');
@@ -1558,8 +1560,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<section class="detail-hero">' +
       '<div class="who">' + avatar(k.name) + '<div><div style="font-weight:700;font-size:15px">' + esc(k.name) + '</div>' +
       '<div style="font-size:11.5px;opacity:.85">' + esc(typeLabel(k.type)) + (num(k.rate) ? ' \u00B7 ' + esc(rateLabel(k)) : '') + '</div></div></div>' +
-      '<div class="cap" style="margin-top:14px">' + esc(review(k)?'Review old loan':Math.abs(s.net) < 0.005 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
-      '<div class="amt">' + money(Math.abs(s.net)) + '</div>' +
+      '<div class="cap" style="margin-top:14px">' + esc(review(k)?'Review old loan':pen.due?'Outstanding incl. penalty':Math.abs(s.net) < 0.005 ? t('settled_tab') : isGet ? t('youll_get') : t('youll_give')) + '</div>' +
+      '<div class="amt">' + (db.settings.hide?'••••':money(Math.abs(full))) + '</div>' +
       (k.planVersion?recoveryStats(k,s):'<div class="detail-stats' + (k.type === 'none' ? ' single' : '') + '">' +
       '<div><span>' + esc(t('principal')) + '</span><b>' + money(s.principal) + '</b></div>' +
       (k.type === 'none' ? '' :
@@ -1569,7 +1571,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="actions">' +
       '<button class="action green" data-nav="#/tx/' + k.id + '"><span class="ai">' + icon('plus', 18) + '</span>' + esc(t('add_transaction')) + '</button>' +
       '<button class="action" data-action="print" data-k="' + k.id + '"><span class="ai">' + icon('print', 17) + '</span>' + esc(t('statement')) + '</button>' +
-      '<button class="action amber" data-action="add-reminder" data-k="' + k.id + '"><span class="ai">' + icon('bell', 17) + '</span>' + esc(t('remind')) + '</button>' +
+      (canCharge(k)?'<button class="action amber" data-nav="#/penalty/'+k.id+'"><span class="ai">'+icon('plus',17)+'</span>Penalty</button>':scheduledType(k.type)?'':'<button class="action amber" data-action="add-reminder" data-k="' + k.id + '"><span class="ai">' + icon('bell', 17) + '</span>' + esc(t('remind')) + '</button>' ) +
       (phone ? '<a class="action green" href="https://wa.me/' + esc(waPhone) + '?text=' + encodeURIComponent(waText(k, s)) + '" target="_blank" rel="noopener"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</a>' :
         '<button class="action green" data-action="share-text" data-k="' + k.id + '"><span class="ai">' + icon('msg', 17) + '</span>' + esc(t('whatsapp')) + '</button>') +
       '</div>' +
@@ -1792,6 +1794,119 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     r.allocations=r.items.map(e=>[e.n,Math.round(e.amt*100)]);
     return r;
   }
+  function canCharge(k){return k && scheduledType(k.type)&&k.loanDir!=='got'&&!!k.planVersion;}
+  function penaltyStats(k,to=todayISO()){
+    let charged=0,paid=0;
+    for(const p of k.penalties||[])if(p.date<=to){
+      charged+=Math.round(p.amount*100);
+      for(const x of p.receipts)if(x.date<=to)paid+=Math.round(x.amount*100);
+    }
+    return {charged:charged/100,paid:paid/100,due:(charged-paid)/100};
+  }
+  function withPenalty(k,asOf){
+    const s=computeKhata(k,asOf),pen=penaltyStats(k,asOf);
+    return {...s,pen,net:round2(s.net+pen.due)};
+  }
+  function penValid(n){return Number.isFinite(n)&&n>0&&n<=999999999.99&&round2(n)===n;}
+  function checkPenalties(k,check,unique){
+    if(k.penalties===undefined)return;
+    check(Array.isArray(k.penalties)&&(!k.penalties.length||canCharge(k)));unique(k.penalties);
+    for(const p of k.penalties){
+      check(validDate(p.date)&&p.date>=k.startDate&&penValid(p.amount)&&typeof p.note==='string'&&Array.isArray(p.receipts));unique(p.receipts);
+      let paid=0;
+      for(const r of p.receipts){
+        check(validDate(r.date)&&r.date>=p.date&&penValid(r.amount)&&typeof r.note==='string');
+        if(r.mode==='mixed'){
+          check(r.parts&&Object.entries(r.parts).every(([m,v])=>PART_KEYS.includes(m)&&penValid(v))&&
+            Object.values(r.parts).reduce((a,v)=>a+Math.round(v*100),0)===Math.round(r.amount*100));
+        }else check(PART_KEYS.includes(r.mode));
+        paid+=Math.round(r.amount*100);
+      }
+      check(paid<=Math.round(p.amount*100));
+    }
+  }
+  function penaltyView(id){
+    const k=db.khatas.find(a=>a.id===id);
+    if(!canCharge(k)){go(k?'#/khata/'+id:'#/');return '';}
+    const [,,,action,pid,rid]=location.hash.split('/');
+    const list=k.penalties||[],p=list.find(a=>a.id===pid),t=penaltyStats(k),now=todayISO();
+    const url='#/penalty/'+id,back=action?url:'#/khata/'+id;
+    const nav=(path,label,cls='soft')=>'<button class="btn '+cls+'" data-nav="'+url+'/'+path+'">'+label+'</button>';
+    const title={add:'Add penalty',edit:'Edit penalty',receive:'Receive penalty',remove:'Delete penalty',undo:'Reverse receipt'}[action]||'Penalty';
+    const head=topbar()+'<main class="pen"><div class="page-head"><button class="icon-btn" data-nav="'+back+'">'+icon('back')+'</button><h1>'+esc(title)+'</h1></div>'+
+      '<div class="range-identity">'+avatar(k.name)+'<div><b>'+esc(k.name)+'</b><small>'+esc(typeLabel(k.type))+'</small></div></div>';
+    const end='</main>'+navBar('home');
+    const val=n=>db.settings.hide?'••••':money(n);
+    if(!action){
+      return head+'<div class="grid2"><div class="stat"><span>Due penalty</span><b>'+val(t.due)+'</b></div><div class="stat"><span>Penalty recovered</span><b class="green">'+val(t.paid)+'</b></div></div>'+
+        nav('add','+ Add penalty','primary block')+'<p class="hint">Only receipts count as income. Penalties do not change EMIs or interest.</p>'+
+        (list.length?list.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date)).map(a=>{
+          const v=penaltyStats({penalties:[a]});
+          return '<section class="card"><div class="kv"><b>'+fmtDate(a.date)+'</b><strong>'+val(a.amount)+'</strong></div><p>'+esc(a.note||'Late payment')+'</p>'+
+            '<div class="kv"><span>Recovered '+val(v.paid)+'</span><b>'+(v.due?'Due '+val(v.due):'Paid in full')+'</b></div>'+
+            (v.due?nav('receive/'+a.id,'Receive penalty','primary block'):'')+
+            '<div class="grid2">'+nav('edit/'+a.id,'Edit penalty')+nav('remove/'+a.id,'Delete penalty','soft red')+'</div>'+
+            a.receipts.slice().sort((x,y)=>x.date.localeCompare(y.date)).map(x=>'<div class="penreceipt"><div class="kv"><b>'+fmtDate(x.date)+'</b><b class="green">+ '+val(x.amount)+'</b></div>'+esc(db.settings.hide?payLabel(x.mode):modeText(x))+' '+esc(x.note)+'<br>'+nav('undo/'+a.id+'/'+x.id,'Reverse receipt','soft red')+'</div>').join('')+'</section>';
+        }).join(''):'<div class="card">No penalties yet. Add a charge when a payment is late.</div>')+end;
+    }
+    const receive=action==='receive',reverse=p?.receipts.find(x=>x.id===rid);
+    const v=penaltyStats({penalties:p?[p]:[]});
+    if(!['add','edit','receive','remove','undo'].includes(action)||action!=='add'&&!p||action==='undo'&&!reverse||receive&&!v.due)return head+'<div class="card">Entry unavailable. Return to the penalty list.</div>'+end;
+    if(action==='remove'&&v.paid)return head+'<div class="card">This penalty has receipts. Reverse incorrect receipts first. To waive the balance, edit the charge to match the amount already received.</div>'+end;
+    const min=receive?p.date:k.startDate,max=action==='edit'?p.receipts.reduce((d,x)=>x.date<d?x.date:d,now):now;
+    const entry=reverse||p;
+    return head+'<form id="pen-form" data-k="'+k.id+'" data-op="'+action+'" data-p="'+(p?.id||'')+'" data-r="'+(reverse?.id||'')+'"><div class="card">'+
+      (p?'<b>Penalty · '+fmtDate(p.date)+' · '+money(p.amount)+'</b><p>'+esc(p.note)+'</p><div class="kv"><span>Received '+money(v.paid)+'</span><b>Due '+money(v.due)+'</b></div>':'')+
+      (action==='remove'||reverse?'<p>'+(reverse?'Reverse '+money(entry.amount)+' received on '+fmtDate(entry.date)+' via '+esc(modeText(entry))+'? The amount will return to due and income will decrease.':'Permanently remove this unpaid penalty?')+'</p>':
+      '<label>'+(receive?'Received on':'Penalty date')+'<input class="input" type="date" required name="date" min="'+min+'" max="'+max+'" value="'+(action==='edit'?p.date:now)+'"></label>'+
+      '<label>'+(receive?'Amount received':'Penalty amount')+'<input class="input" name="amount" type="number" required step="0.01" min="'+(receive?0.01:v.paid||0.01)+'" max="'+(receive?v.due:999999999.99)+'" inputmode="decimal" value="'+(receive?v.due:p?.amount||'')+'"></label>'+
+      (receive?'<p class="hint">Enter a smaller amount for a partial receipt.</p><label>Payment mode<select class="input" id="pay-mode" required name="mode"><option value="">Choose payment mode</option>'+payOptions('',false)+'</select></label>'+mixedBoxHTML():'<p class="hint">Saved as due. Use Receive penalty when paid.</p>')+
+      '<label>'+(receive?'Receipt reference':'Reason')+' (optional)<input class="input" name="note" maxlength="160" value="'+esc(action==='edit'?p.note:'')+'" placeholder="'+(receive?'Reference or note':'Late payment · EMI number')+'"></label>')+
+      '<button class="btn block primary" type="submit">'+(receive?'Save receipt':action==='edit'?'Save changes':action==='add'?'Save as due':title)+'</button></div></form>'+end;
+  }
+  function savePenalty(f){
+    if(f._saved)return;
+    const {k:id,op,p:pid,r:rid}=f.dataset,k=db.khatas.find(a=>a.id===id);
+    if(!canCharge(k))return;
+    const list=k.penalties||[],p=list.find(a=>a.id===pid);
+    if(op!=='add'&&!p)return toast('Entry unavailable.');
+    const v=penaltyStats({penalties:p?[p]:[]});
+    if(op==='remove'){
+      if(p.receipts.length)return toast('Reverse receipts first.');
+      k.penalties=list.filter(a=>a!==p);
+    }else if(op==='undo'){
+      if(!p.receipts.some(x=>x.id===rid))return;
+      p.receipts=p.receipts.filter(x=>x.id!==rid);
+    }else{
+      const e=f.elements,date=e.date.value,amount=+e.amount.value,note=e.note.value.trim(),receive=op==='receive';
+      if(!validDate(date)||date>todayISO()||date<(receive?p.date:k.startDate))return toast('Check the date.');
+      if(!penValid(amount))return toast('Enter a positive amount with up to two decimals.');
+      if(receive){
+        if(amount>v.due)return toast('Amount exceeds penalty due.');
+        const mode=e.mode.value,split=paymentParts(f,mode,amount);
+        if(split.error)return toast(split.error);
+        p.receipts.push({id:uid(),date,amount,note,mode,parts:split.parts});
+      }else if(op==='edit'){
+        if(amount<v.paid||p.receipts.some(x=>x.date<date))return toast('Check existing receipt dates and amounts.');
+        Object.assign(p,{date,amount,note});
+      }else if(op==='add')k.penalties=[...list,{id:uid(),date,amount,note,receipts:[]}];
+      else return;
+    }
+    save();f._saved=true;go('#/penalty/'+id);toast(t('saved'));
+  }
+  function penaltyStatement(k,remaining){
+    if(!k.penalties?.length)return '';
+    const v=penaltyStats(k);
+    return '<h3>Penalty statement</h3><p>Due penalty <b>'+money(v.due)+'</b> · Penalty recovered <b>'+money(v.paid)+'</b> · Total outstanding including penalties <b>'+money(round2(remaining+v.due))+'</b></p>'+
+      '<table><thead><tr><th>Charged on</th><th>Reason</th><th>Charge</th><th>Received on</th><th>Mode / reference</th><th>Received</th><th>Due</th></tr></thead><tbody>'+
+      k.penalties.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>{
+        let left=p.amount;
+        return (p.receipts.length?p.receipts.slice().sort((a,b)=>a.date.localeCompare(b.date)):[null]).map((x,i)=>{
+          left=round2(left-(x?.amount||0));
+          return '<tr><td>'+fmtDate(p.date)+'</td><td>'+esc(p.note||'Late payment')+'</td><td>'+(i?'—':money(p.amount))+'</td><td>'+(x?fmtDate(x.date):'—')+'</td><td>'+(x?esc(modeText(x)+' '+x.note):'—')+'</td><td>'+money(x?.amount||0)+'</td><td>'+money(left)+'</td></tr>';
+        }).join('');
+      }).join('')+'<tr class="grand"><td colspan="2">Total</td><td>'+money(v.charged)+'</td><td colspan="2"></td><td>'+money(v.paid)+'</td><td>'+money(v.due)+'</td></tr></tbody></table>';
+  }
   function rangeView(id){
     const k=db.khatas.find(x=>x.id===id);
     if(!k||!scheduledType(k.type)){location.hash='#/';return '';}
@@ -2007,7 +2122,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       months.push({ key: d.getFullYear() + '-' + pad(d.getMonth() + 1), gave: 0, got: 0 });
     }
     db.khatas.forEach(function (k) {
-      (k.txns || []).forEach(function (t) {
+      (k.txns || []).concat((k.penalties||[]).flatMap(p=>p.receipts)).forEach(function (t) {
         var mk = monthKey(t.date);
         var m = months.filter(function (x) { return x.key === mk; })[0];
         if (m) { if (t.dir === 'gave') m.gave += num(t.amount); else m.got += num(t.amount); }
@@ -2022,7 +2137,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '</div><small>' + monthLabel(m.key) + '</small></div>';
     }).join('');
     var rows = db.khatas.map(function (k) {
-      var s = computeKhata(k);
+      var s = withPenalty(k);
       return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r ' + (s.net > 0 ? 'green' : s.net < 0 ? 'red' : '') + '">' + money(s.net) + '</td><td class="r">' + money(s.earned??s.interest) + '</td></tr>';
     }).join('');
 
@@ -2034,11 +2149,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="stat"><span>' + esc(t('interest_earned')) + '</span><b>' + money(tt.interest) + '</b></div>' +
       '<div class="stat"><span>' + esc(t('total_khatas')) + '</span><b>' + db.khatas.length + '</b></div>' +
       '</div>' +
+      (tt.penaltyDue||tt.penaltyPaid?'<p>Due penalty <b>'+money(tt.penaltyDue)+'</b> · Penalty recovered <b>'+money(tt.penaltyPaid)+'</b></p>':'')+
       (db.khatas.some(k=>k.type==='kandhi')?'<div class="card" style="margin-top:12px"><div class="card-title">Kandhi income</div>'+
         '<div class="kv"><span>File charges at disbursement</span><b>'+money(tt.fees)+'</b></div>'+
         '<div class="kv"><span>Interest recovered</span><b>'+money(tt.kandhiInterest)+'</b></div>'+
-        '<div class="kv"><span>Kandhi income to date</span><b>'+money(tt.kandhiIncome)+'</b></div>'+
-        '<div class="kv"><span>All accounts · Interest + fees</span><b>'+money(tt.income)+'</b></div></div>':'')+
+        '<div class="kv"><span>Penalty recovered</span><b>'+money(tt.kandhiPen)+'</b></div><div class="kv"><span>Kandhi income to date</span><b>'+money(tt.kandhiIncome)+'</b></div>'+
+        '<div class="kv"><span>All accounts · Interest + fees + penalties</span><b>'+money(tt.income)+'</b></div></div>':'')+
       '<p class="hint">Kandhi interest is recognized with each payment. Installment income counts only interest recovered after principal. Simple and compound accounts include accrued interest. Borrowing costs are excluded from income.</p>'+
       '<div class="h2">' + esc(t('net_flow')) + '</div>' +
       '<div class="card"><div class="kv small"><span style="color:var(--blue)">\u25A0 ' + esc(t('you_gave')) + '</span><span style="color:#9CC3E2">\u25A0 ' + esc(t('you_got')) + '</span></div>' +
@@ -2139,7 +2255,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="grab"></div><h3>' + esc(k.name) + '</h3>' +
       '<button class="sheet-item" data-nav="#/tx/' + k.id + '"><span class="si">' + icon('plus', 17) + '</span>' + esc(t('add_transaction')) + '</button>' +
       '<button class="sheet-item" data-action="print" data-k="' + k.id + '"><span class="si">' + icon('print', 17) + '</span>' + esc(t('statement')) + '</button>' +
-      '<button class="sheet-item" data-action="add-reminder" data-k="' + k.id + '"><span class="si">' + icon('bell', 17) + '</span>' + esc(t('add_reminder')) + '</button>' +
+      (canCharge(k)?'<button class="sheet-item" data-nav="#/penalty/'+k.id+'"><span class="si">'+icon('plus',17)+'</span>Penalty</button>':scheduledType(k.type)?'':'<button class="sheet-item" data-action="add-reminder" data-k="' + k.id + '"><span class="si">' + icon('bell', 17) + '</span>' + esc(t('add_reminder')) + '</button>' ) +
       '<button class="sheet-item" data-nav="#/edit/' + k.id + '"><span class="si">' + icon('edit', 17) + '</span>' + esc(t('edit')) + '</button>' +
       '<button class="sheet-item" data-action="settle" data-k="' + k.id + '"><span class="si">' + icon('check', 17) + '</span>' + esc(t('settle')) + '</button>' +
       '<button class="sheet-item danger" data-action="delete-khata" data-k="' + k.id + '"><span class="si">' + icon('trash', 17) + '</span>' + esc(t('delete')) + '</button>' +
@@ -2158,7 +2274,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function waText(k, s) {
     var lines = [];
     lines.push(k.name + ' - ' + (db.settings.business || 'ByajKhata'));
-    lines.push((Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': ' + money(Math.abs(s.net)));
+    const pen=penaltyStats(k);
+    if(pen.charged)lines.push('EMI balance: '+money(s.net),'Due penalty: '+money(pen.due),'Penalty recovered: '+money(pen.paid),'Total outstanding: '+money(round2(s.net+pen.due)));
+    else lines.push((Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': ' + money(Math.abs(s.net)));
     if(k.planVersion){
       if(k.type==='kandhi')lines.push('File charge deducted: '+money(s.fee),'Net disbursement: '+money(k.instDisbursed));
       lines.push('Principal outstanding: '+money(Math.abs(s.principal)));
@@ -2215,10 +2333,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       ' &nbsp; · &nbsp; '+esc(freq)+' &nbsp; · &nbsp; '+info.count+' installments</div>'+
       '<div class="figures">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Net received':'Net disbursed',money(k.instDisbursed))+
       metric('Contracted interest',money(k.instInterest))+metric('Total repayment',money(info.total))+
-      metric(borrowed?'Total repaid':'Total collected',money(info.paid))+metric(borrowed?'Interest paid':'Interest recovered',money(Math.abs(s.interest)))+
+      metric(borrowed?'Total repaid':k.penalties?.length?'EMI collected':'Total collected',money(info.paid))+metric(borrowed?'Interest paid':'Interest recovered',money(Math.abs(s.interest)))+
       metric('Due without interest',money(Math.abs(s.principal)))+metric('Due with interest',money(info.remaining))+
       (isK?metric('File charge deducted',money(s.fee))+metric('Principal recovered',money(s.principalRecovered))+
-      metric('Interest remaining',money(round2(k.instInterest-s.interest)))+metric(s.repaid?'Total income to date':'Income from EMIs',money(s.repaid?s.income:0)):'')+'</div>'+
+      metric('Interest remaining',money(round2(k.instInterest-s.interest)))+metric(s.repaid?'Total income to date':'Income from EMIs',money(s.repaid?round2(s.income+penaltyStats(k).paid):0)):'')+'</div>'+
       (isK?'<p>Received amounts include principal (P) and interest (I). The file charge was deducted at disbursement.</p>':'')+
       '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(info.count-info.paidCount)+' remaining</b>'+
       '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span><span>Next unpaid EMI <b>'+(fmtDate(info.nextDue)||'—')+'</b></span></div>'+
@@ -2227,7 +2345,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '</th><th>Payment mode</th><th class="r">Unpaid</th><th>Status</th></tr></thead><tbody>'+rows.join('')+
       '<tr class="grand"><td colspan="2">Total</td><td class="r">'+m(info.total)+'</td><td></td><td class="r">'+m(info.paid)+
       '</td><td></td><td class="r">'+m(info.remaining)+'</td><td>'+info.count+' EMIs</td></tr></tbody></table>'+
-      '<p>Unpaid amounts include future installments. '+(isK?'Interest is recognized proportionally as payments are received.':'Payments reduce principal first. Only the excess is counted as interest.')+'</p></article>';
+      '<p>Unpaid amounts include future installments. '+(isK?'Interest is recognized proportionally as payments are received.':'Payments reduce principal first. Only the excess is counted as interest.')+'</p>'+penaltyStatement(k,info.remaining)+'</article>';
   }
   function khataStatement(k, s) {
     if(scheduledType(k.type) && hasEmiPlan(k))return repaymentStatement(k,s);
@@ -2251,6 +2369,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
       (k.type === 'none' ? '' : '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>') +
       '<div>' + esc(Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
+      (tt.penaltyDue||tt.penaltyPaid?'<p>Due penalty <b>'+money(tt.penaltyDue)+'</b> · Penalty recovered <b>'+money(tt.penaltyPaid)+'</b></p>':'')+
       (db.khatas.some(k=>k.type==='kandhi')?'<p>Kandhi file charges <b>'+money(tt.fees)+'</b> · Kandhi interest <b>'+money(tt.kandhiInterest)+'</b> · Kandhi income <b>'+money(tt.kandhiIncome)+'</b></p>':'')+
       '<p>For installment accounts, principal is the unpaid principal and interest is the amount already recovered or paid. The balance includes all unpaid installments.</p>'+
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
@@ -2259,7 +2378,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function allStatement() {
     var tt = totals();
     var rows = db.khatas.map(function (k) {
-      var s = computeKhata(k);
+      var s = withPenalty(k);
       return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r">' + money(s.principal) + '</td>' +
         '<td class="r">' + (k.type === 'none' || (!k.planVersion && !s.interest) ? '-' : money(s.interest)) + '</td><td class="r">' + money(s.net) + '</td></tr>';
     }).join('');
@@ -2272,6 +2391,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<table><thead><tr><th>' + esc(t('name')) + '</th><th>' + esc(t('khata_types')) + '</th>' +
       '<th class="r">' + esc(t('principal')) + '</th><th class="r">' + esc(t('interest')) + '</th>' +
       '<th class="r">' + esc(t('total_balance')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (tt.penaltyDue||tt.penaltyPaid?'<p>Due penalty <b>'+money(tt.penaltyDue)+'</b> · Penalty recovered <b>'+money(tt.penaltyPaid)+'</b></p>':'')+
       (db.khatas.some(k=>k.type==='kandhi')?'<p>Kandhi file charges <b>'+money(tt.fees)+'</b> · Kandhi interest <b>'+money(tt.kandhiInterest)+'</b> · Kandhi income <b>'+money(tt.kandhiIncome)+'</b></p>':'')+
       '<p>For installment accounts, principal is the unpaid principal and interest is the amount already recovered or paid. The balance includes all unpaid installments.</p>'+
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
@@ -2297,11 +2417,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   const products={installment:'Installment',kandhi:'Kandhi',simple:'Simple interest',compound:'Compound',none:'No interest'};
   const metrics={
     disbursed:'Net disbursement',collection:'Total collected',principal:'Principal recovered',cashInterest:'Interest collected',
-    fees:'File charge income',income:'Recognized income',issued:'New loans',accrual:'Interest accrued',
+    penDue:'Due penalty',penPaid:'Penalty recovered',fees:'File charge income',income:'Recognized income',issued:'New loans',accrual:'Interest accrued',
     balance:'Outstanding balance',capital:'Principal outstanding',due:'Unpaid through date',late:'Overdue EMIs',active:'Open loans',
     borrowed:'Borrowed / advances in',repaid:'Repayments out',payable:'Balance payable',review:'Review required'
   };
-  const snapshots=['balance','capital','due','late','active','payable','review'];
+  const snapshots=['penDue','balance','capital','due','late','active','payable','review'];
   const countKeys=['issued','active','review'];
   const rules={
     installment:'Principal first. Income starts after net disbursement is recovered.',
@@ -2335,7 +2455,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         const s=computeKhata(k,to),take=k.loanDir==='got',isK=k.type==='kandhi';
         if(take)item.payable=Math.max(0,-s.net);
         else{
-          item.balance=Math.max(0,s.net);item.capital=Math.max(0,s.principal);item.active=+(s.net>0);
+          item.penDue=penaltyStats(k,to).due;
+          item.balance=round2(Math.max(0,s.net)+item.penDue);item.capital=Math.max(0,s.principal);item.active=+(item.balance>0);
+          for(const p of k.penalties||[])for(const x of p.receipts)add({...x,note:'Penalty · '+fmtDate(p.date)+' · '+(x.note||p.note)},{penPaid:x.amount,income:x.amount,collection:x.amount});
           const info=installmentInfo(k,to);
           item.due=info.dueNow;item.late=info.overdue;item.next=info.nextDue;
         }
@@ -2382,12 +2504,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
   function dashReport(d,key){
     if(!key){
-      const fields=['disbursed','collection','principal','cashInterest','fees','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review'];
+      const fields=['disbursed','collection','principal','cashInterest','fees','penDue','penPaid','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review'];
       const names=['Account','Phone','Product',...fields.map(x=>metrics[x])];
       return {title:'Portfolio overview',names,rows:d.accounts.map(a=>[a.k.name,a.k.phone||'',products[a.k.type],...fields.map(x=>a[x])]),sum:['Total','','',...fields.map(x=>d.totals[x])]};
     }
     const rows=dashRows(d,key),byAccount=snapshots.includes(key)||['income','accrual'].includes(key);
-    const extras=key==='income'?['cashInterest','accrual','fees']:key==='collection'?['principal','cashInterest']:key==='issued'?['disbursed']:key==='disbursed'?['fees']:key==='active'?['balance']:[];
+    const extras=key==='income'?['cashInterest','accrual','fees','penPaid']:key==='collection'?['principal','cashInterest','penPaid']:key==='issued'?['disbursed']:key==='disbursed'?['fees']:key==='active'?['balance']:[];
     const names=['Account','Phone','Product',byAccount?'As of':'Date',byAccount?'Next unpaid EMI':'Payment mode',...extras.map(x=>metrics[x]),metrics[key]];
     const result=rows.map(r=>[r.k.name,r.k.phone||'',products[r.k.type],byAccount?d.to:r.x.date,byAccount?r.next||'':modeText(r.x)||'—',...extras.map(x=>r[x]||0),r[key]]);
     return {names,title:metrics[key],rows:result,sum:['Total','','','','',...[...extras,key].map(x=>round2(rows.reduce((t,r)=>t+(r[x]||0),0)))]};
@@ -2414,9 +2536,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       const detail=list.slice(0,ds.limit).map(a=>{
         const k=a.k,x=a.x;
         const sub=x?[fmtDate(x.date),modeText(x),x.note].filter(Boolean).join(' · '):
-         key==='income'?(scheduledType(k.type)?'Interest '+money(a.cashInterest)+' · Fees '+money(a.fees):'Accrued '+money(a.accrual)):
+         key==='income'?(scheduledType(k.type)?'Interest '+money(a.cashInterest)+' · Fees '+money(a.fees)+' · Penalties '+money(a.penPaid):'Accrued '+money(a.accrual)):
          a.next?'Next unpaid '+fmtDate(a.next):'As of '+fmtDate(d.to);
-        const split=key==='collection'?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest):
+        const split=key==='collection'&&a.penPaid?'Penalty '+money(a.penPaid):key==='collection'?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest):
           key==='disbursed'&&a.fees?'File charge '+money(a.fees):'';
         return '<button class="drow"  data-nav="#/khata/'+k.id+'"><span><b>'+esc(k.name)+'</b> <em>'+products[k.type]+'</em><small>'+esc(k.phone||'')+' '+(hidden?'':esc(sub))+'</small>'+(split&&!hidden?'<small>'+esc(split)+'</small>':'')+'</span><strong>'+show(key,a[key])+icon('chev',15)+'</strong></button>';
       }).join('');
@@ -2437,9 +2559,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="dshare"><small>Outstanding by product</small><div class="dtrack">'+(hidden?'':names.map(p=>'<i class="dp-'+p+'" style="width:'+100*d.groups[p].balance/total+'%"></i>').join(''))+'</div>'+
       '<div class="dlegend">'+names.map(p=>'<button data-segment="'+p+'"><i class="dp-'+p+'"></i>'+products[p]+' '+(hidden?'':Math.round(100*d.groups[p].balance/total)+'%')+'</button>').join('')+'</div></div></section>'+
       (v.review?'<button class="dwarn" '+link('review')+'>'+v.review+' legacy plans excluded. Review loans →</button>':'')+
-      '<h2>Activity <small>Selected period</small></h2><div class="dgrid">'+card('disbursed','Cash issued after deductions')+card('collection','Actual receipts')+card('income','Interest recognized + fees')+card('issued','First loan issue per khata')+'</div>'+
+      '<h2>Activity <small>Selected period</small></h2><div class="dgrid">'+card('disbursed','Cash issued after deductions')+card('collection','Actual receipts')+card('income','Interest, fees & received penalties')+card('issued','First loan issue per khata')+'</div>'+
+      (['all','installment','kandhi'].includes(ds.product)?'<h2>Penalties</h2><div class="dgrid">'+card('penDue','Unpaid at period end')+card('penPaid','Received in selected period')+'</div>':'')+
       '<h2>Recovery & income</h2><div class="dgrid">'+card('principal')+card('cashInterest','Part of collections')+card('fees','Kandhi · At issue')+card('accrual','Simple & compound')+'</div>'+
-      '<h2>Balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('balance','Includes interest')+card('due','Scheduled EMIs only')+card('late','Excludes today')+'</div>'+
+      '<h2>Balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('balance','Includes interest & due penalties')+card('due','Scheduled EMIs only')+card('late','Excludes today')+'</div>'+
       '<h2>Product breakdown <small>Select a figure</small></h2><section class="dlist"><div class="dcolumns"><span>Khata</span><span>Disbursed</span><span>Collected</span><span>Income</span><span>Outstanding</span></div>'+groupRows+'</section>'+
       '<p class="dnote">'+(ds.product==='all'?'Installment income starts after principal recovery. Kandhi counts fees at issue and proportional interest on collection. Simple and compound recognize accrued interest. Interest collected is shown separately and is never added twice.':rules[ds.product])+'</p>'+
       '<details class="dother" '+(v.payable||v.borrowed||v.repaid?'open':'')+'><summary>Borrowings & advances</summary><div class="dgrid">'+card('borrowed')+card('repaid')+card('payable','As of '+fmtDate(to))+'</div></details>'+end;
@@ -2507,7 +2630,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function makePDF(report){
     const canvas=document.createElement('canvas');canvas.width=1684;canvas.height=1190;
     const ctx=canvas.getContext('2d'),pages=[],all=report.rows.concat([report.sum]),size=21;
-    const blocks=report.names.length>9?[[0,1,2,3,4,5,6,7,8],[0,1,2,9,10,11,12,13,14],[0,1,2,15,16,17,18,19]]:[report.names.map((_,n)=>n)];
+    const blocks=report.names.length>10?[[0,1,2,3,4,5,6,9],[0,1,2,7,8,10,11,12,13],[0,1,2,14,15,16,17,18,19,20,21]]:[report.names.map((_,n)=>n)];
     const pageCount=blocks.length*Math.ceil(all.length/size);
     function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
     function label(value,x,y,w,px,bold,color,right=false){
@@ -2584,6 +2707,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     else if (r.name === 'add') html = khataFormView(null);
     else if (r.name === 'edit' && r.id) html = khataFormView(r.id);
     else if (r.name === 'tx' && r.id) html = txnFormView(r.id);
+    else if(r.name==='penalty'&&r.id)html=penaltyView(r.id);
     else if (r.name === 'range' && r.id) html=rangeView(r.id);
     else if (r.name === 'emi' && r.id) html = emiView(r.id);
     else if (r.name === 'adv' && r.id) html = db.khatas.some(k=>k.id===r.id&&scheduledType(k.type))?txnFormView(r.id):advanceView(r.id);
@@ -2838,7 +2962,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       if(review(k))return toast('Review and save the plan in Edit first.');
       if(k.planVersion){
         const due=installmentInfo(k).remaining;
-        if(!due)return toast(t('settled_tab'));
+        if(!due&&penaltyStats(k).due){state.sheet=null;renderModal();return go('#/penalty/'+k.id);}if(!due)return toast(t('settled_tab'));
         state.sheet=null;renderModal();
         go('#/tx/'+k.id+'/settle');return;
       }
@@ -2853,12 +2977,16 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if (a === 'export-csv') {
       if (!db.khatas.length) { toast(t('no_data')); return; }
-      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split','Kandhi file charge','Kandhi principal recovered','Kandhi interest recovered','Kandhi income']];
+      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split','Kandhi file charge','Kandhi principal recovered','Kandhi interest recovered','Kandhi income','Penalty charged','Penalty recovered','Penalty ID']];
       db.khatas.forEach(function (kk) {
         const splits=kandhiEntries(kk);
+        for(const p of kk.penalties||[]){
+          out.push([kk.name,kk.type,p.date,'Penalty charged','',p.note,'','','','','','',p.amount,'',p.id]);
+          for(const x of p.receipts)out.push([kk.name,kk.type,x.date,'Penalty received',x.amount,x.note,x.mode,mixedParts(x),'','','','','',x.amount,p.id]);
+        }
         (kk.txns || []).forEach(function (x) {
           const share=splits.get(x), fee=kk.type==='kandhi'&&x.opening?kk.fileCharge:'';
-          out.push([kk.name, kk.type, x.date, x.dir, x.amount, x.note || '', (x.mode || ''), mixedParts(x),fee,share?.principal??'',share?.interest??'',share?.interest??fee]);
+          out.push([kk.name, kk.type, x.date, x.dir, x.amount, x.note || '', (x.mode || ''), mixedParts(x),fee,share?.principal??'',share?.interest??'',share?.interest??fee,'','','']);
         });
       });
       var csv = '\uFEFF'+out.map(function (r) { return r.map(function (v) { return '"' + String(v??'').replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
@@ -2979,6 +3107,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   document.addEventListener('submit', function (e) {
     var f = e.target;
+    if(f.id==='pen-form'){e.preventDefault();savePenalty(f);return;}
     if(f.id==='range-form'){e.preventDefault();saveRange(f);return;}
     if(f.id==='d-dates'){
       e.preventDefault();const start=f.elements.dfrom.value,end=f.elements.dto.value;
@@ -2998,6 +3127,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var op=opening(k), plan=updateInstHint();
       const loanDirection=type==='kandhi'?'gave':String(fd.get('loanDir')||'gave');
       if(k && k.txns.length && type!==k.type && [type,k.type].some(scheduledType))return toast('Create a separate khata for this loan.');
+      if(scheduledType(type)&&!plan)return toast('Please reopen the loan form and check the plan.');
       if(plan){
         if(plan.err)return toast(plan.err);
         const fixed=+fd.get('dueDay')||toDate(fd.get('startDate')||todayISO()).getDate();
@@ -3019,6 +3149,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
             }
           }
         }
+        if(k?.penalties?.length&&(loanDirection==='got'||k.penalties.some(p=>p.date<start)))return toast('Check penalty dates and loan direction.');
         if(k&&k.planVersion&&receipts.length && (start!==k.startDate || +fd.get('instCount')!==k.installments.count ||
           +fd.get('instAmount')!==k.installments.amount || fd.get('instEvery')!==k.installments.every || (fd.get('instEvery')==='calendar'&&fixed!==k.installments.dueDay) ||
           plan.net!==k.instDisbursed || plan.amt!==k.instTotal || (type==='kandhi'&&k.fileCharge!==plan.fee)) &&
