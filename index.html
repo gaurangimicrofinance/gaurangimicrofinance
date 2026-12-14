@@ -838,6 +838,43 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   .customer-copy h3,.customer-copy h3+p{break-after:avoid}
   .customer-copy .meta{gap:8px 17px}
 }
+@media screen{
+ .collection-actions.has-lump{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .collection-actions .lump-open{background:#113b53;border-color:#113b53;color:white;gap:7px}
+ .collection-actions .lump-open:hover{background:#075366}
+ .lump-open svg{flex:none}
+ .ls-balance{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:15px;font-size:13px}
+ .ls-balance b{font-size:18px;color:#086c61}
+ .ls-intro{padding:14px 0 2px;color:#36596c;line-height:1.55;font-size:13px}
+ .ls-left{display:block;color:#964109;font-size:12px}
+ .ls-note{display:block;color:#096a62;font-size:12px;margin:6px 0 1px;overflow-wrap:anywhere}
+ .ls-preview .range-line>div:last-child{text-align:right}
+ .ls-preview .range-line{padding-block:12px}
+ .ls-preview .range-line:last-child{border-bottom:none}
+ .ls-preview summary{padding-block:4px}
+ .lump-entry input[name=lumpAmount]{border-color:#93cfc2;background:#f3fcf9;font-size:26px}
+ @media(max-width:739px){.collection-actions.has-lump{grid-template-columns:repeat(2,minmax(0,1fr))}.collection-actions .lump-open{grid-column:1/-1}}
+}
+@media print{
+ .customer-copy .cs-id .cs-dates{display:grid;grid-template-columns:auto auto;gap:3px 12px;text-align:left;align-items:center}
+ .customer-copy .cs-dates .cs-term{grid-column:2;grid-row:1/3;color:#385369;padding-left:13px;border-left:1px solid #c8dbdf;line-height:1.65;text-align:right}
+ .customer-copy .cs-dates time{white-space:nowrap;display:grid;grid-template-columns:31px 1fr;gap:5px;font-weight:600;color:#16394c}
+ .customer-copy .cs-dates time i{font-style:normal;color:#597687;font-weight:400}
+ .customer-copy .cs-id>span:first-child{min-width:0}
+ .customer-copy .schedule-title{justify-content:space-between;margin:7px 0 2px}
+ .customer-copy .emi-print tbody{break-inside:avoid;page-break-inside:avoid}
+ .customer-copy .emi-print tbody:nth-of-type(even) td{background:#f6f9fc}
+ .customer-copy .emi-print .ls-group td[rowspan]{vertical-align:middle}
+ .customer-copy .emi-print .ls-group tr+tr td:first-child{font-weight:normal}
+ .customer-copy .ls-ref{font-weight:bold;color:#006859}
+ .customer-copy .ls-balance-print{display:block;font-size:9.5px;color:#874320;font-weight:600}
+ .customer-copy .ls-heading{margin:15px 0 3px;font-size:13px;color:#12334d}
+ .customer-copy .ls-heading+p{margin:0 0 6px}
+ .customer-copy .ls-table td{padding:6px 4px}
+ .customer-copy .ls-table td:first-child{color:#006859}
+ .customer-copy .payline{display:block}
+ .customer-copy .payline+.payline{border-top:1px solid #dee8eb;margin-top:3px;padding-top:3px}
+}
 </style>
 </head>
 <body>
@@ -854,7 +891,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1139,8 +1176,22 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       check(!k.startDate||validDate(k.startDate));
       k.reminders=k.reminders||[];check(Array.isArray(k.reminders));checkPenalties(k,check,unique);unique(k.reminders);unique(k.txns);
       for(const r of k.reminders)check(validDate(r.date));
+      const receiptNumbers=new Set(),pinned=new Map(),hasLump=k.txns.some(x=>x.lumpNo!==undefined);
+      if(k.lastLumpNo!==undefined)check(Number.isSafeInteger(k.lastLumpNo)&&k.lastLumpNo>0);
       for(const x of k.txns){
         check(validDate(x.date)&&['gave','got'].includes(x.dir)&&Number.isFinite(x.amount)&&x.amount>=0);
+        if(x.lumpNo!==undefined){
+          check(Number.isSafeInteger(x.lumpNo)&&x.lumpNo>0&&!receiptNumbers.has(x.lumpNo)&&Array.isArray(x.emiAllocations)&&x.date>=k.startDate&&
+            !x.emiNo&&round2(x.amount)===x.amount&&(PART_KEYS.includes(x.mode)||x.mode==='mixed'));
+          receiptNumbers.add(x.lumpNo);
+        }
+        if(hasLump){
+          for(const [n,part] of x.emiAllocations||(x.emiNo?[[x.emiNo,Math.round(x.amount*100)]]:[])){
+            const sum=(pinned.get(n)||0)+part;
+            check(sum<=Math.round(100*(n===k.installments.count?k.installments.finalEmi:k.installments.amount)));
+            pinned.set(n,sum);
+          }
+        }
         if(x.emiAllocations!==undefined){
           check(k.planVersion&&Array.isArray(x.emiAllocations)&&x.emiAllocations.length&&x.dir!==k.loanDir&&
             validDate(x.rangeFrom)&&validDate(x.rangeTo)&&x.rangeFrom<=x.rangeTo);
@@ -1832,6 +1883,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="tdir">' + (isGave ? icon('arrowUp', 16) : icon('arrowDown', 16)) + '</div>' +
       '<div class="tm"><b>' + esc(isGave ? t('you_gave') : t('you_got')) + (tx.note ? ' \u00B7 ' + esc(tx.note) : '') + '</b>' +
       '<span>' + fmtDate(tx.date) + (mt ? ' \u00B7 ' + esc(mt) : '') + '</span>'+
+      (tx.lumpNo?'<span class="ls-note">'+esc(lumpBreakdown(tx))+'</span>':'')+
       (split?'<span>Principal '+money(split.principal)+' · Interest '+money(split.interest)+'</span>':
        k.type==='kandhi'&&tx.opening?'<span>File charge '+money(k.fileCharge)+'</span>':'')+'</div>' +
       '<div class="ta ' + (isGave ? 'red' : 'green') + '">' + money(tx.amount) + '</div>' +
@@ -2132,11 +2184,51 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   /* ---------- bulk EMI collection ---------- */
   function collectionButtons(k){
     const id=esc(k.id);
-    return '<div class="collection-actions"><button class="btn soft" data-nav="#/emi/'+id+'">'+icon('calc',17)+'Bulk EMI</button>'+
-      (scheduledType(k.type)?'<button class="btn range-open" data-nav="#/range/'+id+'">'+icon('calendar',17)+'Range EMI</button>':'')+'</div>';
+    return '<div class="collection-actions'+(scheduledType(k.type)?' has-lump':'')+'"><button class="btn soft" data-nav="#/emi/'+id+'">'+icon('calc',17)+'Bulk EMI</button>'+
+      (scheduledType(k.type)?'<button class="btn range-open" data-nav="#/range/'+id+'">'+icon('calendar',17)+'Range EMI</button><button class="btn lump-open" data-nav="#/lump/'+id+'">'+icon('plus',18)+'Lump Sum Payment</button>':'')+'</div>';
   }
 
   // One payment, with exact outstanding paise reserved against each selected EMI.
+  function buildLump(k,value,paidDate,info=installmentInfo(k)){
+    const amount=Number(value),cents=Math.round(amount*100);
+    const r={lump:true,paidDate,items:[],advance:0,skipped:0,partial:0,amount:0,error:'',remaining:info.remaining};
+    const bad=error=>({...r,error});
+    if(k.closure||!scheduledType(k.type)||!k.planVersion||!hasEmiPlan(k)||!info.nextDue)return bad('No open EMI schedule.');
+    if(!validDate(paidDate)||paidDate<k.startDate||paidDate>todayISO())return bad('Use a payment date between the loan start and today.');
+    if(!Number.isSafeInteger(cents)||cents<=0||amount!==cents/100)return bad('Enter a payment greater than zero with up to two decimals.');
+    if(cents>Math.round(info.remaining*100))return bad('Payment exceeds the EMI balance of '+money(info.remaining)+'. Penalties are collected separately.');
+    let left=cents;
+    for(let n=info.first;n<=info.count&&left>0;n++){
+      const e=info.row(n),open=Math.round(e.amt*100);
+      if(!open){r.skipped++;continue;}
+      const part=Math.min(open,left);
+      r.items.push({...e,amt:part/100,balance:(open-part)/100});
+      if(e.due>paidDate)r.advance++;
+      if(open>part)r.partial++;
+      left-=part;
+    }
+    if(left||!r.items.length)return bad('Balance changed. Reopen the khata.');
+    r.from=r.items[0].due;r.to=r.items.at(-1).due;
+    r.amount=amount;r.remaining=(Math.round(info.remaining*100)-cents)/100;
+    return allocateReceipt(k,r,cents,paidDate);
+  }
+  function lumpRef(x){return 'LS-'+String(x.lumpNo).padStart(3,'0');}
+  function lumpBreakdown(x){
+    const runs=[];
+    for(const [n,part] of x.emiAllocations){
+      const last=runs.at(-1);
+      if(last&&last.end+1===n&&last.part===part)last.end=n;
+      else runs.push({start:n,end:n,part});
+    }
+    return runs.map(v=>'#'+v.start+(v.start===v.end?'':'–'+v.end)+' · '+money(v.part/100)+(v.end===v.start?'':' each')).join('  /  ');
+  }
+  function lumpRegister(receipts){
+    if(!receipts.length)return '';
+    return '<h3 class="ls-heading">Lump sum payments</h3><p>These receipts are already included in the EMI schedule above.</p>'+
+      '<table class="ls-table"><colgroup><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:23%"><col style="width:37%"></colgroup>'+
+      '<thead><tr><th>Receipt</th><th>Paid on</th><th class="r">Amount</th><th>Payment mode</th><th>Applied to EMIs</th></tr></thead><tbody>'+
+      receipts.map(x=>'<tr><td>'+lumpRef(x)+'</td><td>'+fmtDate(x.date)+'</td><td class="r"><b>'+esc(money(x.amount))+'</b></td><td>'+esc(modeText(x))+'</td><td>'+esc(lumpBreakdown(x))+'</td></tr>').join('')+'</tbody></table>';
+  }
   function buildRange(k,from,to,paidDate,info=installmentInfo(k)){
     const r={from,to,paidDate,items:[],amount:0,skipped:0,partial:0,advance:0,error:'',remaining:info.remaining};
     const bad=error=>({...r,error});
@@ -2162,6 +2254,9 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     r.earlier=info.first<r.items[0].n;
     if(!validDate(paidDate)||paidDate<k.startDate||paidDate>todayISO())return bad('Payment date must be between the loan start and today.');
     if(cents<=0||r.remaining<0)return bad('Outstanding balance changed. Reopen the account.');
+    return allocateReceipt(k,r,cents,paidDate);
+  }
+  function allocateReceipt(k,r,cents,paidDate){
     const paidBefore=k.txns.reduce((sum,x)=>sum+(x.date<=paidDate&&x.dir!==k.loanDir?Math.round(x.amount*100):0),0);
     const earned=p=>k.type==='kandhi'?kandhiInterest(k,p):Math.max(0,p-Math.round(k.instDisbursed*100));
     r.interest=(earned(paidBefore+cents)-earned(paidBefore))/100;
@@ -2414,24 +2509,28 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         }).join('');
       }).join('')+(k.closure?'<tr><td colspan="3">Foreclosure · waived '+money(k.closure.penaltyWaived)+'</td><td>'+fmtDate(k.closure.date)+'</td><td>Included in closure receipt</td><td>'+money(k.closure.penalty)+'</td><td>'+money(0)+'</td></tr>':'')+'<tr class="grand"><td colspan="2">Total</td><td>'+money(v.charged)+'</td><td colspan="2"></td><td>'+money(v.paid)+'</td><td>'+money(v.due)+'</td></tr></tbody></table>';
   }
-  function rangeView(id){
+  function rangeView(id,lump=false){
     const k=db.khatas.find(x=>x.id===id);
     if(!k||!scheduledType(k.type)){location.hash='#/';return '';}
     const info=installmentInfo(k),now=todayISO(),borrowed=k.loanDir==='got';
-    const head=topbar()+'<main class="range-page"><div class="page-head"><button class="icon-btn" data-nav="#/khata/'+k.id+'">'+icon('back')+'</button><h1>Range EMI</h1></div>';
+    const head=topbar()+'<main class="range-page"><div class="page-head"><button class="icon-btn" data-nav="#/khata/'+k.id+'">'+icon('back')+'</button><h1>'+(lump?'Lump Sum Payment':'Range EMI')+'</h1></div>';
     if(review(k)||!hasEmiPlan(k)||!info.nextDue){
       const reviewPlan=review(k)||!hasEmiPlan(k);
       return head+'<div class="card">'+(reviewPlan?'<button class="btn soft block" data-nav="#/edit/'+k.id+'">Review loan plan</button>':esc(t('emi_none')))+'</div></main>'+navBar('home');
     }
     const first=info.nextDue,last=info.row(info.count).due;
     return head+'<div class="range-identity">'+avatar(k.name)+'<div><b>'+esc(k.name)+'</b><small>'+esc(typeLabel(k.type))+' · '+esc(freqName(k.installments))+'</small></div></div>'+
-      '<form id="range-form" data-k="'+k.id+'"><section><div class="card"><b>Choose EMI due dates</b>'+
+      '<form id="range-form" data-k="'+k.id+'" data-kind="'+(lump?'lump':'range')+'"><section>'+
+      (lump?'<div class="card lump-entry"><div class="ls-balance"><span>EMI balance</span><b>'+esc(money(info.remaining))+'</b></div>'+
+        '<label for="lump-amount">'+(borrowed?'Amount paid':'Amount received')+'</label><input class="amount-input" name="lumpAmount" id="lump-amount" type="number" step="0.01" inputmode="decimal" min="0.01" max="'+info.remaining+'" required placeholder="0.00">'+
+        '<div class="ls-intro">The oldest unpaid EMI is filled first. Any extra goes to the next unpaid EMI. Penalties stay separate.</div></div>':
+        '<div class="card"><b>Choose EMI due dates</b>'+
       '<p class="hint">Both dates are included. Paid EMIs are skipped. Part-paid EMIs include only the balance.</p>'+
       '<div class="range-dates"><label>From<input required type="date" class="input" name="rangeFrom" value="'+first+'"></label>'+
       '<label>Through<input required type="date" class="input" name="rangeTo" value="'+first+'"></label></div>'+
       '<div class="range-quick"><button type="button" data-quick="10">Next 10 unpaid</button><button type="button" data-quick="today">Due through today</button><button type="button" data-quick="all">All unpaid</button></div>'+
-      '<p class="hint">Next unpaid '+fmtDate(first)+' · Last scheduled '+fmtDate(last)+'</p></div>'+
-      '<div id="range-total" aria-live="polite"></div><details class="card range-lines"><summary id="range-caption">Review installments</summary><div id="range-lines"></div></details>'+
+      '<p class="hint">Next unpaid '+fmtDate(first)+' · Last scheduled '+fmtDate(last)+'</p></div>')+
+      '<div id="range-total" aria-live="polite"></div><details '+(lump?'open':'')+' class="card range-lines'+(lump?' ls-preview':'')+'"><summary id="range-caption">Review installments</summary><div id="range-lines"></div></details>'+
       '</section><section><div class="card range-pay"><div class="field"><label for="range-date">Actual payment date</label><input required id="range-date" type="date" class="input" name="paidDate" value="'+now+'" min="'+k.startDate+'" max="'+now+'"></div>'+
       '<div class="field"><label for="pay-mode">Payment mode</label><select class="input" required name="mode" id="pay-mode"><option value="" selected disabled>Choose payment mode</option>'+payOptions('',false)+'</select></div>'+
       mixedBoxHTML()+'<div id="range-status" role="status"></div><label for="range-note">Note or reference (optional)</label><input class="input" name="note" maxlength="100" id="range-note" placeholder="Receipt or transfer reference"></div>'+
@@ -2450,15 +2549,16 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   }
   function rangeValues(form,k){
     const z=form.elements;
+    if(form.dataset.kind==='lump')return buildLump(k,z.lumpAmount.value,z.paidDate.value);
     return buildRange(k,z.rangeFrom.value,z.rangeTo.value,z.paidDate.value);
   }
   function rangeKey(r){return JSON.stringify([r.from,r.to,r.paidDate,r.allocations,r.amount,r.remaining,r.principal,r.interest]);}
   function renderRangeLines(form){
     const r=form._range;
-    $('#range-caption').textContent='Review installments ('+r.items.length+')';
+    $('#range-caption').textContent=r.lump?(r.items.length?'Payment allocation · '+r.items.length+(r.items.length===1?' EMI':' EMIs'):'Payment allocation'):'Review installments ('+r.items.length+')';
     const rows=r.items.slice(0,form._limit);
-    $('#range-lines').innerHTML=rows.map(e=>'<div class="range-line"><div><b>EMI #'+e.n+'</b> · '+fmtDate(e.due)+
-      (e.paid?'<small>Already paid '+esc(money(e.paid))+'</small>':e.due>r.paidDate?'<small>Advance</small>':'')+'</div><strong>'+esc(money(e.amt))+'</strong></div>').join('')+
+    $('#range-lines').innerHTML=r.lump&&!rows.length?'<p class="hint">Enter the amount to review the EMI split before saving.</p>':rows.map(e=>'<div class="range-line"><div><b>EMI #'+e.n+'</b> · '+fmtDate(e.due)+
+      (e.paid?'<small>Already paid '+esc(money(e.paid))+'</small>':e.due>r.paidDate?'<small>Advance</small>':'')+'</div><div><strong>'+esc(money(e.amt))+'</strong>'+(r.lump?(e.balance?'<span class="ls-left">'+esc(money(e.balance))+' left</span>':'<small>Paid in full</small>'):'')+'</div></div>').join('')+
       (rows.length<r.items.length?'<button type="button" class="btn soft block" data-quick="more">Show more</button>':'');
   }
   function refreshRange(form,recalc=true){
@@ -2468,7 +2568,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       const r=rangeValues(form,k);form._range=r;form._limit=40;
       const count=r.items.length,borrowed=k.loanDir==='got';
       const pair=(label,value)=>'<div><span>'+label+'</span><b>'+esc(money(value))+'</b></div>';
-      $('#range-total').innerHTML=r.error?'<div class="range-error">'+esc(r.error)+'</div>':
+      $('#range-total').innerHTML=r.lump&&!z.lumpAmount.value?'':r.error?'<div class="range-error">'+esc(r.error)+'</div>':
         '<div class="range-summary"><span>'+count+' EMI'+(count===1?'':'s')+' · '+(borrowed?'To repay':'To collect')+'</span><strong>'+esc(money(r.amount))+'</strong>'+
         '<div>'+pair('Principal',r.principal)+pair('Interest',r.interest)+'</div><p>Balance after payment <b>'+esc(money(r.remaining))+'</b></p></div>'+
         '<p class="hint">'+[r.skipped?r.skipped+' paid skipped':'',r.partial?r.partial+' part-paid':'',r.advance?r.advance+' paid in advance':''].filter(Boolean).join(' · ')+'</p>'+
@@ -2494,16 +2594,24 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const split=paymentParts(form,mode,r.amount);
     if(r.error||split.error){refreshRange(form);return toast(r.error||split.error);}
     if(!form._range||rangeKey(form._range)!==rangeKey(r)){
-      refreshRange(form);return toast('The range changed. Review the new total before saving.');
+      refreshRange(form);return toast('The balance changed. Review the allocation before saving.');
     }
     const memo=form.elements.note.value.trim();
     const tx={id:uid(),dir:k.loanDir==='got'?'gave':'got',date:r.paidDate,amount:r.amount,mode,
       rangeFrom:r.from,rangeTo:r.to,emiAllocations:r.allocations,interest:0,
       note:'Range EMI · '+r.items.length+' · '+fmtDate(r.from)+' – '+fmtDate(r.to)+(memo?' · '+memo:'')};
+    if(r.lump){
+      if(k.txns.some(x=>x.lumpNo&&x.date===tx.date&&x.amount===tx.amount&&x.mode===tx.mode)&&
+        !confirm('A lump sum of '+money(tx.amount)+' with the same date and payment mode is already recorded. Save another receipt?'))return;
+      const serial=k.txns.reduce((max,x)=>Math.max(max,x.lumpNo||0),k.lastLumpNo||0)+1;
+      if(!Number.isSafeInteger(serial))return toast('Invalid receipt sequence.');
+      tx.lumpNo=serial;k.lastLumpNo=serial;
+      tx.note='Lump sum · '+lumpRef(tx)+(memo?' · '+memo:'');
+    }
     if(mode==='mixed')tx.parts=split.parts;
     k.txns.push(tx);
     save();form._saved=true;$('#range-save').disabled=true;
-    go('#/khata/'+k.id);toast(r.items.length+' EMIs saved · '+money(tx.amount));
+    go('#/khata/'+k.id);toast((tx.lumpNo?lumpRef(tx)+' saved':r.items.length+' EMIs saved')+' · '+money(tx.amount));
   }
 
   function emiRowHTML(e, amt) {
@@ -2803,19 +2911,34 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const freq=freqName(k.installments);
     const metric=(label,value)=>'<div><span>'+label+'</span><b>'+esc(value)+'</b></div>';
     const m=v=>esc(money(v));
+    const receipts=k.txns.filter(x=>x.lumpNo&&x.date<=now).sort((a,b)=>a.date.localeCompare(b.date)||a.lumpNo-b.lumpNo);
+    const hasLump=receipts.length>0;
     const isK=k.type==='kandhi', rows=[];
     for(let n=1;n<=info.count;n++){
       const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
       const last=parts.length?parts[parts.length-1].x.date:'';
       const status=k.closure&&e.amt?(e.paid?'Partial · Closed':'Closed'):!e.amt?(last>e.due?'Paid late':last<e.due?'Paid early':'Paid'):
         (e.paid?'Partial':'')+(e.paid?' · ':'')+(e.due<now?'Overdue':e.due===now?'Due today':'Upcoming');
-      const lines=fn=>parts.map(fn).join('<br>')||'—';
+      const lines=fn=>parts.map(piece=>'<span class="payline">'+fn(piece)+'</span>').join('')||'—';
       const mode=({x})=>esc(x.mode==='mixed'?mixedKeys(x).map(shortMode).join(' + ')||'Mixed':
         x.mode?shortMode(x.mode):x.note==='Settlement'?'Settlement':'—');
-      rows.push('<tr data-installment="'+n+'"><td>'+n+'</td><td>'+fmtDate(e.due)+'</td>'+
+      if(hasLump&&parts.length>1){
+        const span=' rowspan="'+parts.length+'"';
+        const stateCell='<td'+span+' class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+
+          (!k.closure&&e.amt?'<small class="ls-balance-print">'+m(e.amt)+' left</small>':'')+'</td>';
+        rows.push('<tbody class="ls-group">'+parts.map((piece,index)=>{
+          const x=piece.x;
+          return (index?'<tr>':'<tr data-installment="'+n+'"><td'+span+'>'+n+'</td><td'+span+'>'+fmtDate(e.due)+'</td><td class="r"'+span+'>'+m(e.value)+'</td>')+
+            '<td>'+fmtDate(x.date)+'</td><td class="r">'+m(piece.part/100)+'</td><td class="ls-ref">'+(x.lumpNo?lumpRef(x):'—')+'</td><td>'+mode(piece)+'</td>'+(index?'':stateCell)+'</tr>';
+        }).join('')+'</tbody>');
+        continue;
+      }
+      rows.push('<tbody><tr data-installment="'+n+'"><td>'+n+'</td><td>'+fmtDate(e.due)+'</td>'+
         '<td class="r">'+m(e.value)+'</td><td>'+lines(({x})=>fmtDate(x.date))+'</td>'+
-        '<td class="r">'+lines(({part})=>m(part/100))+'</td><td>'+lines(mode)+'</td>'+
-        '<td class="r">'+m(k.closure?0:e.amt)+'</td><td class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+'</td></tr>');
+        '<td class="r">'+lines(({part})=>m(part/100))+'</td>'+
+        (hasLump?'<td class="ls-ref">'+lines(({x})=>x.lumpNo?lumpRef(x):'—')+'</td>':'')+
+        '<td>'+lines(mode)+'</td><td class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+
+        (!k.closure&&e.paid&&e.amt?'<small class="ls-balance-print">'+m(e.amt)+' left</small>':'')+'</td></tr></tbody>');
     }
     const c=k.closure;
     const closed=c?'<div class="cs-close"><b>Foreclosed · '+fmtDate(c.date)+'</b><p>Final loan payment '+m(round2(c.principal+c.interest))+
@@ -2823,15 +2946,15 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     return '<article class="stmt repayment"><div class="cs-top"><header class="cs-header"><div><h1>'+esc(db.settings.business||'ByajKhata')+
       '</h1><small>'+(isK?'Kandhi':'Installment')+' statement</small></div><span class="cs-type">'+(borrowed?'Borrowing account':'Loan account')+'</span></header>'+
       '<div class="cs-id"><span><b>'+esc(k.name)+'</b>'+(k.phone?' &nbsp; · &nbsp; '+esc(k.phone):'')+'</span>'+
-      '<span>Start '+fmtDate(k.startDate)+' &nbsp; · &nbsp; '+esc(freq)+' &nbsp; · &nbsp; '+info.count+' installments</span></div>'+
+      '<span class="cs-dates"><time><i>Start</i>'+fmtDate(k.startDate)+'</time><time><i>End</i>'+fmtDate(info.row(info.count).due)+'</time><span class="cs-term">'+esc(freq)+'<br>'+info.count+' installments</span></span></div>'+
       '<div class="cs-money">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Total repaid':'Total collected',money(s.repaid))+'</div>'+
       (k.penalties?.length?'<small>Penalties are shown separately below.</small>':'')+closed+
       '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(k.closure?0:info.count-info.paidCount)+' remaining</b>'+
-      '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span><span>Next unpaid EMI <b>'+(fmtDate(info.nextDue)||'—')+'</b></span></div></div>'+
-      '<table><colgroup>'+[5,13,10,14,11,21,11,15].map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
-      '<thead><tr><th colspan="8" class="sheet-id">'+esc(k.name)+' &nbsp; · &nbsp; '+fmtDate(k.startDate)+' &nbsp; · &nbsp; '+info.count+' installments'+'</th></tr><tr><th>No.</th><th>Due date</th><th class="r">EMI</th><th>Actual paid date</th><th class="r">'+(borrowed?'Paid':'Received')+
-      '</th><th>Payment mode</th><th class="r">Unpaid</th><th>Status</th></tr></thead><tbody>'+rows.join('')+
-      '</tbody></table>'+penaltyStatement(k)+'</article>';
+      '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span></div></div>'+
+      '<table class="emi-print"><colgroup>'+(hasLump?[5,13,9,14,10,11,19,19]:[5,14,10,15,12,24,20]).map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
+      '<thead><tr><th>No.</th><th>Due date</th><th class="r">EMI</th><th>Actual paid date</th><th class="r">'+(borrowed?'Paid':'Received')+'</th>'+
+      (hasLump?'<th>Lump sum</th>':'')+'<th>Payment mode</th><th>Status</th></tr></thead>'+rows.join('')+
+      '</table>'+lumpRegister(receipts)+penaltyStatement(k)+'</article>';
   }
   function khataStatement(k, s) {
     if(scheduledType(k.type) && hasEmiPlan(k))return repaymentStatement(k,s);
@@ -3236,7 +3359,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const board=r.name==='dashboard'||!location.hash;
     if(!board)ds.cache=null;
     if(app.classList)app.classList.toggle('wide',board);
-    if(['edit','tx','adv','emi','range','penalty'].includes(r.name)&&db.khatas.some(k=>k.id===r.id&&k.closure))html=foreclosureView(r.id);
+    if(['edit','tx','adv','emi','range','lump','penalty'].includes(r.name)&&db.khatas.some(k=>k.id===r.id&&k.closure))html=foreclosureView(r.id);
     else if(r.name==='foreclose'&&r.id)html=foreclosureView(r.id);
     else if(board)html=dashboardView(r.id);
     else if (r.name === 'khata' && r.id) html = detailView(r.id);
@@ -3244,6 +3367,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     else if (r.name === 'edit' && r.id) html = khataFormView(r.id);
     else if (r.name === 'tx' && r.id) html = txnFormView(r.id);
     else if(r.name==='penalty'&&r.id)html=penaltyView(r.id);
+    else if(r.name==='lump'&&r.id)html=rangeView(r.id,true);
     else if (r.name === 'range' && r.id) html=rangeView(r.id);
     else if (r.name === 'emi' && r.id) html = emiView(r.id);
     else if (r.name === 'adv' && r.id) html = db.khatas.some(k=>k.id===r.id&&scheduledType(k.type))?txnFormView(r.id):advanceView(r.id);
@@ -3500,7 +3624,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       var tid = act.getAttribute('data-t');
       if(opening(k)&&opening(k).id===tid)return toast('Use Edit to change the loan.');
       const entry=k.txns.find(x=>x.id===tid);
-      if(!entry||!confirm(entry.emiAllocations?'Reverse this entire range payment of '+money(entry.amount)+' across '+entry.emiAllocations.length+' EMIs?':t('delete_txn_q')))return;
+      if(!entry||!confirm(entry.lumpNo?'Reverse '+lumpRef(entry)+' for '+money(entry.amount)+'? This removes all its EMI allocations.':entry.emiAllocations?'Reverse this entire range payment of '+money(entry.amount)+' across '+entry.emiAllocations.length+' EMIs?':t('delete_txn_q')))return;
       k.txns = k.txns.filter(function (x) { return x.id !== tid; });
       save(); render(); toast(t('deleted')); return;
     }
@@ -3581,7 +3705,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const cf=closest(e.target,'#fc-form');if(cf){refreshClosing(cf,e.target.name);return;}
     const rangeForm=closest(e.target,'#range-form');
     if(rangeForm){
-      if(e.target.name!=='note')refreshRange(rangeForm,['paidDate','rangeFrom','rangeTo'].includes(e.target.name));
+      if(e.target.name!=='note')refreshRange(rangeForm,['paidDate','rangeFrom','rangeTo','lumpAmount'].includes(e.target.name));
       return;
     }
     if(e.target.tagName==='SELECT'&&closest(e.target,'#khata-form .terms-installment')){updateInstHint(e.target.name);return;}
@@ -3638,7 +3762,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const cf=closest(e.target,'#fc-form');if(cf){refreshClosing(cf,e.target.name);return;}
     const rangeForm=closest(e.target,'#range-form');
     if(rangeForm){
-      if(e.target.name!=='note')refreshRange(rangeForm,['paidDate','rangeFrom','rangeTo'].includes(e.target.name));
+      if(e.target.name!=='note')refreshRange(rangeForm,['paidDate','rangeFrom','rangeTo','lumpAmount'].includes(e.target.name));
       return;
     }
     const output=$('#kandhi-payment');
