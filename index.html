@@ -384,6 +384,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   .repayment .schedule-title,.repayment .sh{break-after:avoid}
   .repayment tr{page-break-inside:avoid}
 }
+#khata-form:not([data-type="kandhi"]) .kandhi-only,#khata-form[data-type="kandhi"] .ordinary-only{display:none!important}
+.type-card[data-type="kandhi"].sel{border-color:#00796b;background:#f1fbf8}
+.type-card[data-type="kandhi"].sel .radio{border-color:#00796b}
+.type-card[data-type="kandhi"] .tc-ic,.tag.kandhi{background:#daf4eb;color:#066859}
+#kandhi-hint{background:#f0faf7;color:#12483f;border:1px solid #c7e6df;border-radius:14px;padding:14px;font-size:14px}
+#kandhi-hint>b{display:block;margin-bottom:10px}
+.kpair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.kpair div{background:#126454;color:white;border-radius:10px;padding:10px;font-size:12px}
+.kpair b{display:block;font-size:17px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -400,7 +409,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '1.0.0';
+  var VERSION = '1.2.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -412,8 +421,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     });
   }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
-  function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; }
+  function round2(n) {
+    const x=Number(n)||0, a=Math.abs(x);
+    return Math.sign(x)*Math.round(a*100+Number.EPSILON*Math.min(1e8,a*100))/100 || 0;
+  }
+  function num(v) {
+    const n=Number(String(v??'').replace(/[₹,$\s]/g,''));
+    return Number.isFinite(n)?n:0;
+  }
   function todayISO() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -453,6 +468,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   /* ---------- language ---------- */
   var EN = {
+    kandhi:'Kandhi Khata',kandhi_sub:'Optional file charge · Interest with each EMI',type_kandhi:'Kandhi',
     per_term:'for full loan',
     khatas: 'Khatas', reports: 'Reports', calculator: 'Calculator', settings: 'Settings',
     net_balance: 'Net balance', youll_get: "You'll get", youll_give: "You'll give",
@@ -526,6 +542,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     mode_mixed_short: 'Mixed', emi_no_plan: 'This khata has no installment plan yet.'
   };
   var HI = {
+    kandhi:'कंधी खाता',kandhi_sub:'वैकल्पिक फ़ाइल चार्ज और हर किस्त में ब्याज',type_kandhi:'कंधी',
     per_term:'पूरे कर्ज पर',
     khatas: 'खाते', reports: 'रिपोर्ट', calculator: 'कैलकुलेटर', settings: 'सेटिंग',
     net_balance: 'कुल बैलेंस', youll_get: 'आपको मिलेंगे', youll_give: 'आपको देने हैं',
@@ -651,25 +668,74 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     };
   }
 
-  function load() {
-    var raw = null;
-    try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
-    if (raw) {
-      try {
-        var p = JSON.parse(raw);
-        if (p && p.khatas) {
-          p.settings = Object.assign(blankDB().settings, p.settings || {});
-          db = p;
-          return;
-        }
-      } catch (e) { /* corrupted, start fresh */ }
-    }
-    db = blankDB();
-    db.khatas = [];
-    save();
+  let stored=null;
+  function validDate(v){
+    return typeof v==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && isoOf(toDate(v))===v;
   }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('Save failed. Check browser storage before continuing.'); throw e; }
+  function readBook(raw, importing=false){
+    const data=JSON.parse(raw);
+    const check=ok=>{if(!ok)throw Error('Invalid account data. Original data was preserved.');};
+    check(data && Array.isArray(data.khatas) && (!data.settings||typeof data.settings==='object'&&!Array.isArray(data.settings)));
+    if(importing)check(data.version===1 && data.settings);
+    data.settings={...blankDB().settings,...data.settings};
+    check(typeof data.settings.currency==='string' && /^[^<>&"']{1,12}$/.test(data.settings.currency));
+    check(!data.settings.pin||typeof data.settings.pin==='string'&&/^\d{4}$/.test(data.settings.pin));
+    const unique=(items)=>{
+      const ids=new Set();
+      for(const x of items){
+        check(x && typeof x.id==='string' && /^[a-zA-Z0-9_-]+$/.test(x.id)&&!ids.has(x.id));ids.add(x.id);
+      }
+    };
+    unique(data.khatas);
+    for(const k of data.khatas){
+      check(typeof k.name==='string'&&['none','simple','compound','installment','kandhi'].includes(k.type)&&Array.isArray(k.txns));
+      check(!k.startDate||validDate(k.startDate));
+      k.reminders=k.reminders||[];check(Array.isArray(k.reminders));unique(k.reminders);unique(k.txns);
+      for(const r of k.reminders)check(validDate(r.date));
+      for(const x of k.txns){
+        check(validDate(x.date)&&['gave','got'].includes(x.dir)&&Number.isFinite(x.amount)&&x.amount>=0);
+        if(importing&&x.mode==='mixed')check(x.parts&&PART_KEYS.every(m=>!Object.hasOwn(x.parts,m)||Number.isFinite(x.parts[m])&&x.parts[m]>=0)&&round2(PART_KEYS.reduce((a,m)=>a+num(x.parts[m]),0))===x.amount);
+      }
+      if(k.type==='kandhi'){
+        check(k.planVersion===3&&k.loanDir==='gave'&&k.interestWhen==='last'&&Number.isFinite(k.fileCharge)&&k.fileCharge>=0&&k.fileCharge<k.loanAmount);
+        check(k.instDisbursed===round2(k.loanAmount-k.fileCharge)&&k.instInterest>=0&&k.instTotal===round2(k.loanAmount+k.instInterest));
+        check(k.installments&&k.installments.finalEmi===k.installments.amount&&k.instTotal===round2(k.installments.count*k.installments.amount));
+      }
+      if(k.planVersion){
+        const a=k.installments;
+        check(scheduledType(k.type) && a && Number.isSafeInteger(a.count)&&a.count>0&&Number.isFinite(a.amount)&&a.amount>0&&['day','week','month'].includes(a.every)&&validDate(k.startDate)&&validDate(addDays(k.startDate,a.count*PERIOD_DAYS[a.every])));
+        if(importing){
+          check(['gave','got'].includes(k.loanDir)&&['first','last'].includes(k.interestWhen)&&['term','month','day','week','year'].includes(k.instRatePeriod));
+          check([k.instDisbursed,k.instTotal,k.instInterest,k.loanAmount,k.instUnits,k.instRate,a.finalEmi].every(Number.isFinite)&&k.instUnits>0&&k.instRate>=0);
+          const ops=k.txns.filter(x=>x.dir===k.loanDir);
+          const payments=k.txns.filter(x=>x.dir!==k.loanDir);
+          check(ops.length===1&&ops[0].opening&&ops[0].amount===k.instDisbursed&&ops[0].date===k.startDate);
+          check(k.instDisbursed>0&&k.instInterest>=0&&round2((k.type==="kandhi"?k.loanAmount:k.instDisbursed)+k.instInterest)===k.instTotal);
+          check((k.type==='kandhi'||k.loanAmount===(k.interestWhen==='first'?k.instTotal:k.instDisbursed))&&a.finalEmi>0&&round2(a.amount*(a.count-1)+a.finalEmi)===k.instTotal);
+          check(payments.every(x=>x.date>=k.startDate)&&round2(payments.reduce((v,x)=>v+x.amount,0))<=k.instTotal);
+        }
+      }
+    }
+    return data;
+  }
+  function load(){
+    const raw=localStorage.getItem(KEY)??null;
+    db=raw===null?blankDB():readBook(raw);
+    stored=raw;
+  }
+  function save(){
+    let stale=false;
+    try {
+      stale=(localStorage.getItem(KEY)??null)!==stored;
+      if(stale)throw Error('The accounts changed in another tab. Reload before saving again.');
+      const next=JSON.stringify(db);
+      localStorage.setItem(KEY,next);
+      stored=next;
+    }catch(e){
+      db=stored===null?blankDB():JSON.parse(stored);
+      alert(stale?e.message:'Save failed. The change was rolled back. Check available browser storage.');
+      throw e;
+    }
   }
 
   function demoData() {
@@ -722,20 +788,48 @@ table.tbl td.r,table.tbl th.r{text-align:right}
      - none     : no byaj
      - installment: no/optional byaj, EMI schedule on top
      ============================================================ */
+  function scheduledType(type){return type==='installment'||type==='kandhi';}
+  // Round the cumulative interest in paise. Incremental splits add to the
+  // contract total even when a receipt is divided into very small payments.
+  function kandhiInterest(k,received){
+    if(!received||!k.instInterest)return 0;
+    const t=BigInt(Math.round(k.instTotal*100)), i=BigInt(Math.round(k.instInterest*100));
+    return Number((BigInt(received)*i+t/2n)/t);
+  }
+  function kandhiEntries(k){
+    const splits=new Map();
+    if(k.type!=='kandhi')return splits;
+    let running=0,prior=0;
+    for(const tx of k.txns.filter(x=>x.dir==='got').sort((a,b)=>a.date.localeCompare(b.date))){
+      const amount=Math.round(tx.amount*100);
+      running+=amount;
+      const next=kandhiInterest(k,running),interest=next-prior;
+      splits.set(tx,{principal:(amount-interest)/100,interest:interest/100});
+      prior=next;
+    }
+    return splits;
+  }
   function computeKhata(k, asOfISO) {
     var asOf = asOfISO || todayISO();
-    var txns = (k.txns || []).slice().sort(function (a, b) { return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0); });
-    if(k.type==='installment' && k.planVersion){
+    var txns = k.txns||[];
+    if(scheduledType(k.type) && k.planVersion){
       let sign=k.loanDir==='got'?-1:1, given=0,taken=0,lastDate=k.startDate;
       for(const x of txns)if(x.date<=asOf){
         if(x.dir==='gave')given+=num(x.amount);else taken+=num(x.amount);
-        lastDate=x.date;
+        if(x.date>lastDate)lastDate=x.date;
       }
       const active=k.startDate<=asOf, paid=round2(sign===1?taken:given);
+      if(k.type==='kandhi'){
+        const interest=kandhiInterest(k,Math.round(paid*100))/100,principalRecovered=round2(paid-interest);
+        const fee=active?k.fileCharge:0;
+        return {net:active?round2(k.instTotal-paid):0,principal:active?round2(k.loanAmount-principalRecovered):0,
+          principalRecovered,interest,fee,income:round2(fee+interest),repaid:paid,given:round2(given),taken:paid,lastDate,buckets:[],accrued:0};
+      }
       const net=active?round2(k.instTotal-paid):0, principal=active?Math.max(0,round2(k.instDisbursed-paid)):0;
       return {net:sign*net,principal:sign*principal,interest:sign*round2(Math.max(0,paid-k.instDisbursed)),
         principalRecovered:round2(Math.min(paid,k.instDisbursed)),repaid:paid,given:round2(given),taken:round2(taken),lastDate,buckets:[],accrued:0};
     }
+    txns=txns.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
     var start = k.startDate || (txns[0] && txns[0].date) || asOf;
     if (txns.length && txns[0].date < start) start = txns[0].date;
     if (start > asOf) start = asOf;
@@ -743,7 +837,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var perDay = rate / 100 / (PERIOD_DAYS[k.ratePeriod] || 30);
     if (k.type === 'none') perDay = 0;
     var cycle = PERIOD_DAYS[k.compoundEvery || 'month'] || 30;
-    var principal = 0, accrued = 0, capInterest = 0, given = 0, taken = 0;
+    var principal = 0, accrued = 0, capInterest = 0, given = 0, taken = 0, recovered = 0;
     var buckets = [], cur = null, ti = 0;
 
     function ensureBucket(day) {
@@ -757,7 +851,16 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     function apply(t) {
       var amt = num(t.amount);
       if (t.dir === 'gave') { principal += amt; given += amt; cur.flow += amt; }
-      else { principal -= amt; taken += amt; cur.flow -= amt; }
+      else {
+        taken+=amt;cur.flow-=amt;
+        const excess=Math.max(0,amt-Math.max(0,principal-capInterest));
+        const fromCap=Math.min(excess,capInterest);
+        capInterest-=fromCap;
+        const fromAccrued=Math.min(accrued,excess-fromCap);
+        accrued-=fromAccrued; principal-=amt-fromAccrued;
+        recovered+=fromCap+fromAccrued;
+        if(Math.abs(principal+accrued)<0.005){principal=0;accrued=0;capInterest=0;}
+      }
     }
 
     var days = Math.max(0, daysBetween(start, asOf));
@@ -785,19 +888,20 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     return {
       /* principal shown = money actually outstanding, so principal + byaj = total */
       principal: round2(round2(principal + accrued) - round2(interest)), interest: round2(interest), accrued: round2(accrued),
-      net: round2(net), given: round2(given), taken: round2(taken),
+      earned:round2(interest+recovered),net: round2(net), given: round2(given), taken: round2(taken),
       buckets: buckets, lastDate: lastDate
     };
   }
 
-  function totals(asOf) {
-    var get = 0, give = 0, interest = 0;
+  function totals(asOf,cache) {
+    var get = 0, give = 0, interest = 0, fees=0, kandhiEarned=0;
     db.khatas.forEach(function (k) {
-      var s = computeKhata(k, asOf);
+      var s = computeKhata(k, asOf);if(cache)cache[k.id]=s;
       if (s.net > 0) get += s.net; else give += -s.net;
-      interest += Math.max(0, s.interest);
+      interest += Math.max(0, s.earned??s.interest);
+      if(k.type==='kandhi'){fees+=s.fee;kandhiEarned+=s.interest;}
     });
-    return { get: round2(get), give: round2(give), net: round2(get - give), interest: round2(interest) };
+    return { get: round2(get), give: round2(give), net: round2(get - give), fees:round2(fees), kandhiInterest:round2(kandhiEarned), kandhiIncome:round2(fees+kandhiEarned),income:round2(interest+fees), interest: round2(interest) };
   }
 
   // Work in paise. Reserve explicitly numbered payments before allocating
@@ -824,7 +928,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     const receipts=(k.txns||[]).filter(x=>x.date<=today && x.dir===(k.loanDir==='got'?'gave':'got'))
       .sort((x,y)=>x.date.localeCompare(y.date));
     for(const x of receipts){
-      const old=/^EMI (\d+) · due /.exec(x.note||'');
+      const old=x.manual?null:/^EMI (\d+) · due /.exec(x.note||'');
       const n=Number(x.emiNo||(old&&old[1]));
       let left=cents(x.amount);
       if(Number.isInteger(n)&&n>=1&&n<=count)left=apply(n,x,left);
@@ -851,11 +955,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var i = k.installments || {};
     return num(i.amount) > 0 && num(i.count) > 0;
   }
-  function emiAvailable(k) { return k.type === 'installment' || hasEmiPlan(k); }
+  function emiAvailable(k) { return scheduledType(k.type) || hasEmiPlan(k); }
 
   /* standalone calculator */
   function calcInterest(principal, rate, months, mode, per) {
-    var monthsPer = { day: 1 / 30, week: 7 / 30, month: 1, year: 12 }[per] || 1;
+    var monthsPer = { day: 1 / 30, week: 7 / 30, month: 1, year: 365/30 }[per] || 1;
     var periods = months / monthsPer;
     var p = num(principal), r = num(rate) / 100;
     if (mode === 'compound') {
@@ -890,7 +994,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var ch = String(name || '?').trim().charAt(0).toUpperCase();
     return '<div class="avatar" style="background:hsl(' + h + ',62%,94%);color:hsl(' + h + ',52%,38%);border-color:hsl(' + h + ',50%,86%)">' + esc(ch) + '</div>';
   }
-  var TYPE_KEY = { none: 'no_interest', simple: 'simple', compound: 'compound', installment: 'installment' };
+  var TYPE_KEY = { none: 'no_interest', simple: 'simple', compound: 'compound', installment: 'installment', kandhi:'kandhi' };
   function typeLabel(type) { return t(TYPE_KEY[type] || 'no_interest'); }
   function typeShort(type) { return t('type_' + (type || 'none')); }
   function modeLabel(mode) {
@@ -991,19 +1095,40 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   function opening(k) {
-    if(!k || k.type!=='installment') return null;
+    if(!k || !scheduledType(k.type)) return null;
     return k.txns.find(x=>x.opening) || k.txns.find(x=>x.dir===(k.loanDir||'gave') &&
       [EN.loan_given,EN.loan_taken,HI.loan_given,HI.loan_taken,'Installment loan'].some(s=>x.note===s || (x.note||'').startsWith(s+' · ')));
   }
-  function review(k){return k.type==='installment' && !k.planVersion && num(k.loanAmount)>0;}
+  function review(k){return k.type==='installment' && !k.planVersion;}
   function units(n,e,b){
     let days=n*PERIOD_DAYS[e];
     if(b==='term') return 1;
     if(b==='month' && e==='day') return Math.ceil((days>=100 && days%30===10 ? days-10 : days)/30);
     return days/PERIOD_DAYS[b];
   }
+  function kandhiPreview(f){
+    const z=f.elements,p=+z.loanAmount.value,n=+z.instCount.value,emi=+z.instAmount.value;
+    const deduct=z.feeMode.value==='deduct',charge=z.fileCharge;
+    charge.disabled=!deduct;charge.parentNode.hidden=!deduct;
+    const fee=deduct?+charge.value:0,net=round2(p-fee),amt=round2(emi*n),i=round2(amt-p);
+    const row=(l,v)=>'<div class="kv"><span>'+esc(l)+'</span><b>'+esc(money(v))+'</b></div>';
+    const err=!(p>0&&emi>0&&Number.isSafeInteger(n)&&n>0)?'Enter loan amount, EMI and number of installments.':
+      ![p,fee,emi,amt].every(v=>Number.isSafeInteger(Math.round(v*100))&&round2(v)===v)?'Check amounts. Use up to two decimal places.':
+      deduct&&!(fee>0&&net>0)?'File charge must be positive and below the loan amount.':
+      i<0?'EMI × installments must cover the full loan amount.':'';
+    const firstInterest=!err?kandhiInterest({instTotal:amt,instInterest:i},Math.round(emi*100))/100:0;
+    $('#kandhi-hint').innerHTML='<b>Kandhi breakdown</b>'+
+      (p&&net>0&&fee>=0?row('Net disbursement',net)+row('File charge income at issue',fee):'')+
+      (err?'<p style="color:#9b3914">'+esc(err)+'</p>':
+        row('Total repayment',amt)+row('Contracted interest',i)+
+        '<div class="kpair"><div>Principal per EMI<b>'+esc(money(round2(emi-firstInterest)))+'</b></div><div>Interest per EMI<b>'+esc(money(firstInterest))+'</b></div></div>'+
+        row('Income after full recovery',round2(i+fee))+
+        '<small>Each payment includes principal and interest in the same proportion. Rounding may shift a paisa between payments.</small>');
+    return {err,net,amt,i,fee,finalEmi:emi};
+  }
   function updateInstHint(src){
     const f=$('#khata-form');
+    if(f&&f.dataset.type==='kandhi')return kandhiPreview(f);
     if(!f || f.dataset.type!=='installment')return;
     const z=f.elements, p=+z.loanAmount.value,n=+z.instCount.value,emi=+z.instAmount.value,
       every=z.instEvery.value,b=z.instRatePeriod.value,first=z.interestWhen.value==='first',
@@ -1013,12 +1138,18 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if(src==='instCash')f.dataset.driver='cash';
     if(src==='interestWhen'){
       if(first && f._upfront){rate.value=f._upfront[0];cash.value=f._upfront[1];}
+      else if(first){f.dataset.driver='cash';}
     }
 
     term.parentNode.hidden=b==='term';
-    if(b==='term'||!f.dataset.started&&!term.value||['instEvery','instCount','instRatePeriod'].includes(src))term.value=+units(n,every,b).toFixed(8)||'';
+    const changed=['instEvery','instCount','instRatePeriod'].includes(src);
+    const suggested=+units(n,every,b).toFixed(10);
+    if(b==='term'||!f.dataset.started&&!term.value||changed)term.value=suggested||'';
+    if(src==='instUnits')f.dataset.override='yes';
+    if(changed)f.dataset.override='';
+    const auto=+term.value===suggested && f.dataset.override!=='yes';
     f.dataset.started='1';
-    const u=+term.value, sum=round2(emi*n), amt=first?p:sum;
+    const u=auto?units(n,every,b):+term.value, sum=round2(emi*n), amt=first?p:sum;
     let i;
     rate.readOnly=cash.readOnly=!first;
     if(!first || f.dataset.driver==='cash'){
@@ -1031,43 +1162,21 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if(first)f._upfront=[rate.value,cash.value];
     let net=first?round2(p-i):p, finalEmi=round2(amt-round2(emi*(n-1)));
-    let err=n*PERIOD_DAYS[every]>99000000?'Check loan duration.':!(p>0&&n>0&&Number.isInteger(n)&&emi>0&&u>0)?'Enter loan amount, EMI, installment count and interest period.':
+    let err=!Number.isFinite(u)||u<=0||!Number.isFinite(+rate.value)||+rate.value<0||(first&&i<0)?'Check the interest and charge periods.':
+      n*PERIOD_DAYS[every]>3652059?'Check loan duration.':!(p>0&&n>0&&Number.isInteger(n)&&emi>0&&u>0)?'Enter loan amount, EMI, installment count and interest period.':
       !Number.isSafeInteger(Math.round(sum*100))||!Number.isSafeInteger(Math.round(p*100))||!Number.isFinite(i)?'Check the amounts.':
       first&&net<=0?'Upfront interest must be less than the loan.':
       !first&&i<0?'EMI × count must cover the full loan.':
       first&&sum!==p&&(finalEmi<=0||Math.abs(round2(sum-p))>n*0.005001)?'EMI × count must equal '+money(p)+'. Suggested EMI '+money(p/n)+'.':'';
     let row=(l,v)=>'<div class="kv"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>';
     out.innerHTML='<div style="font-size:12px;margin-bottom:9px">'+(first?'Edit either rate or interest. EMI stays manual.':'Interest = EMI × count − loan. Rate is calculated.')+'</div>'+
-      (b!=='term'?row('Interest period',u+' '+({month:'months',day:'days',week:'weeks',year:'years'})[b]):'')+
+      (b!=='term'?row('Interest period',(+term.value)+' '+({month:'months',day:'days',week:'weeks',year:'years'})[b]):'')+
       (p&&i>=0&&net>0&&(first||sum>=p)?row('Interest',money(i))+row('Net disbursement',money(net))+row('Total repayment',money(amt)):'')+
       (sum?row('EMI × count',money(sum)):'')+
       (!err&&finalEmi!==emi?row('Last EMI',money(finalEmi)):'')+
       (err?'<strong style="color:#a03e19">'+esc(err)+'</strong>':'');
-    return {err,amt,i,net,finalEmi};
+    return {err,amt,i,net,finalEmi,manualPeriod:f.dataset.override==='yes'};
   }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   function updateEmiSummary() {
     var out = $('#emi-sum');
@@ -1122,12 +1231,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   function rowHTML(k, s) {
     var st = statusOf(s);
-    var last = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
+    var last=(k.txns||[]).reduce((prev,x)=>!prev||x.date>=prev.date?x:prev,null);
     var sub = last
       ? (last.dir === 'got' ? t('you_got') : t('you_gave')) + ' ' + money(last.amount) + ' \u00B7 ' + fmtShort(last.date)
       : t('no_txn');
     var amtClass = st === 'get' ? 'green' : st === 'give' ? 'red' : 'muted';
-    var amtText = review(k)?'Review loan':st === 'settled' ? t('settled_tab') : money(Math.abs(s.net));
+    if(db.settings.hide)sub=last?fmtShort(last.date):t('no_txn');
+    var amtText = review(k)?'Review loan':db.settings.hide?'••••':st === 'settled' ? t('settled_tab') : money(Math.abs(s.net));
     return '<div class="row" data-open="' + k.id + '">' +
       avatar(k.name) +
       '<div class="row-main"><div class="row-name"><span class="t name-cut">' + esc(k.name) + '</span>' +
@@ -1140,12 +1250,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   function homeView() {
-    var tt = totals();
+    var memo = Object.create(null);
+    var tt = totals(undefined,memo);
     var q = state.query.trim().toLowerCase();
-    var memo = {};
     function sumOf(k) { return memo[k.id] || (memo[k.id] = computeKhata(k)); }
     var list = db.khatas.filter(function (k) {
-      if (q && ((k.name || '') + ' ' + (k.phone || '')).toLowerCase().indexOf(q) === -1) return false;
+      if(q && !q.split(/\s+/).every(token=>(k.name+' '+(k.phone||'')).toLowerCase().includes(token)))return false;
       var st = statusOf(sumOf(k));
       if (state.filter === 'get') return st === 'get';
       if (state.filter === 'give') return st === 'give';
@@ -1172,7 +1282,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     } else if (!list.length) {
       body = '<div class="empty"><h3>' + esc(q ? t('search_empty') : t('no_khata')) + '</h3></div>';
     } else {
-      body = '<div class="list">' + list.map(function (k) { return rowHTML(k, sumOf(k)); }).join('') + '</div>';
+      const limit=state.listLimit||60;
+      body = '<div class="list">' + list.slice(0,limit).map(function (k) { return rowHTML(k, sumOf(k)); }).join('') + '</div>'+
+        (list.length>limit?'<button class="btn block soft" data-action="more-accounts">Show more ('+limit+' of '+list.length+')</button>':'');
     }
 
     return topbar() + '<main>' +
@@ -1196,13 +1308,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   /* ---------- khata detail ---------- */
-  function txnHTML(k, tx) {
+  function txnHTML(k, tx, split) {
     var isGave = tx.dir === 'gave';
     var mt = modeText(tx);
     return '<div class="txn ' + (isGave ? 'gave' : 'got') + '">' +
       '<div class="tdir">' + (isGave ? icon('arrowUp', 16) : icon('arrowDown', 16)) + '</div>' +
       '<div class="tm"><b>' + esc(isGave ? t('you_gave') : t('you_got')) + (tx.note ? ' \u00B7 ' + esc(tx.note) : '') + '</b>' +
-      '<span>' + fmtDate(tx.date) + (mt ? ' \u00B7 ' + esc(mt) : '') + '</span></div>' +
+      '<span>' + fmtDate(tx.date) + (mt ? ' \u00B7 ' + esc(mt) : '') + '</span>'+
+      (split?'<span>Principal '+money(split.principal)+' · Interest '+money(split.interest)+'</span>':
+       k.type==='kandhi'&&tx.opening?'<span>File charge '+money(k.fileCharge)+'</span>':'')+'</div>' +
       '<div class="ta ' + (isGave ? 'red' : 'green') + '">' + money(tx.amount) + '</div>' +
       '<button class="del" data-action="del-txn" data-k="' + k.id + '" data-t="' + tx.id + '" aria-label="' + esc(t('delete')) + '">' + icon('trash', 16) + '</button>' +
       '</div>';
@@ -1231,6 +1345,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       ['Due without interest',Math.abs(s.principal)],
       ['Due with interest',Math.abs(s.net)]
     ];
+    if(k.type==='kandhi')data.push(['File charge income',s.fee],['Total income to date',s.income]);
     return '<div class="detail-stats recovery">'+data.map(([label,v])=>
       '<div><span>'+label+'</span><b>'+(db.settings.hide?'••••':money(v))+'</b></div>').join('')+'</div>';
   }
@@ -1239,7 +1354,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (!k) { location.hash = '#/'; return ''; }
     var s = computeKhata(k);
     var isGet = s.net >= 0;
-    var txns = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var txns = (k.txns || []).slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
+    const breakdown=kandhiEntries(k);
     var inst = hasEmiPlan(k) ? installmentInfo(k) : null;
     var canEmi = emiAvailable(k);
 
@@ -1252,7 +1368,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         (num(k.loanAmount) ? '<div class="kv"><span>' + esc(t('loan_amount')) + '</span><b>' + money(k.loanAmount) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('rate')) + '</span><b>' + Number(k.instRate) + '% ' + esc(t('per_' + (k.instRatePeriod || 'month'))) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + 'Contracted interest' + '</span><b>' + money(k.instInterest) + '</b></div>' : '') +
-        ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('int_when')) + '</span><b>' + esc(k.interestWhen === 'first' ? t('int_first') : t('int_later')) + '</b></div>' : '') +
+        (k.type==='kandhi'?'<div class="kv"><span>File charge deducted</span><b>'+money(k.fileCharge)+'</b></div>'+
+        '<div class="kv"><span>Principal per EMI (avg.)</span><b>'+money(k.loanAmount/inst.count)+'</b></div>'+
+        '<div class="kv"><span>Interest per EMI (avg.)</span><b>'+money(k.instInterest/inst.count)+'</b></div>':
+        (k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('int_when')) + '</span><b>' + esc(k.interestWhen === 'first' ? t('int_first') : t('int_later')) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('net_amount')) + '</span><b>' + money(k.instDisbursed) + '</b></div>' : '') +
         ((k.planVersion||num(k.instRate)) ? '<div class="kv"><span>' + esc(t('total_payable')) + '</span><b>' + money(k.instTotal) + '</b></div>' : '') +
         '<div class="kv"><span>' + esc(t('installments')) + '</span><b>' + money(inst.amount) + ' \u00D7 ' + inst.count + '</b></div>' +
@@ -1317,21 +1436,26 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
       '<div class="h2">' + esc(t('transactions')) + '</div>' +
       '<div class="card" style="padding:4px 14px">' +
-      (txns.length ? txns.map(function (x) { return txnHTML(k, x); }).join('') :
+      (txns.length ? txns.map(function (x) { return txnHTML(k,x,breakdown.get(x)); }).join('') :
         '<p class="small muted" style="padding:14px 2px">' + esc(t('no_txn')) + '</p>') +
       '</div>' +
 
-      (!k.planVersion && s.interest > 0 ? breakdownHTML(k, s) : '') +
+      (!k.planVersion && s.earned > 0 ? breakdownHTML(k, s) : '') +
 
       '<div class="btn-row" style="margin-top:16px">' +
       '<button class="btn soft" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button>' +
       '<button class="btn danger" data-action="delete-khata" data-k="' + k.id + '">' + icon('trash', 16) + esc(t('delete')) + '</button>' +
       '</div>' +
-      (k.type !== 'installment' ? '<button class="btn soft block" style="margin-top:10px" data-nav="#/adv/' + k.id + '">' + icon('plus', 17) + esc(t('advance')) + '</button>' : '') +
+      (!scheduledType(k.type) ? '<button class="btn soft block" style="margin-top:10px" data-nav="#/adv/' + k.id + '">' + icon('plus', 17) + esc(t('advance')) + '</button>' : '') +
       '<p class="small muted center" style="margin:14px 0 4px">' + esc(t('sync_note')) + '</p>' +
       '</main>' + navBar('home');
   }
   /* ---------- khata form ---------- */
+  function syncPlanFields(form){
+    const isK=form.dataset.type==='kandhi';
+    $$('.ordinary-only input,.ordinary-only select',form).forEach(el=>el.disabled=form.dataset.type!=='installment');
+    $$('.kandhi-only input,.kandhi-only select',form).forEach(el=>el.disabled=!isK);
+  }
   function khataFormView(id) {
     var k = id ? db.khatas.filter(function (x) { return x.id === id; })[0] : null;
     var edit = !!k;
@@ -1344,12 +1468,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       { k: 'none', ic: 'book' },
       { k: 'simple', ic: 'calc' },
       { k: 'compound', ic: 'chart' },
-      { k: 'installment', ic: 'file' }
+      { k: 'installment', ic: 'file' },
+      { k:'kandhi',ic:'chart' }
     ];
     var inst = d.installments || { amount: '', count: '', every: 'month' };
     var showInterest = d.type === 'simple' || d.type === 'compound';
     var showCompound = d.type === 'compound';
-    var showInst = d.type === 'installment';
+    var showInst = scheduledType(d.type);
 
     return topbar() + '<main>' +
       '<div class="page-head"><button class="icon-btn" data-nav="' + (edit ? '#/khata/' + k.id : '#/') + '">' + icon('back') + '</button>' +
@@ -1363,7 +1488,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           '<span class="radio"></span></button>';
       }).join('') + '</div></div>' +
 
-      '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
+      '<div class="field terms-installment ordinary-only" style="display:' + (showInst ? 'block' : 'none') + '">' +
       '<label>' + esc(t('loan_direction')) + '</label>' +
       '<div class="seg" id="loan-seg">' +
       '<button type="button" class="' + ((d.loanDir || 'gave') === 'gave' ? 'on gave' : '') + '" data-loan="gave">' + esc(t('loan_given')) + '</button>' +
@@ -1395,6 +1520,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<label>' + esc(t('loan_amount')) + '</label>' +
       '<input class="amount-input" name="loanAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" value="' + esc(d.loanAmount || '') + '" /></div>' +
 
+      '<div class="field terms-installment kandhi-only"><label>File charge</label>'+
+      '<select class="input" name="feeMode"><option value="none">No file charge</option><option value="deduct" '+(d.fileCharge>0?'selected':'')+'>Deduct at disbursement</option></select>'+
+      '<div style="margin-top:10px"><label>File charge amount</label><input type="number" class="input" min="0" step="0.01" inputmode="decimal" name="fileCharge" placeholder="0" value="'+esc(d.fileCharge||'')+'"></div></div>'+
       '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
       '<div class="row-2"><div><label>' + 'EMI amount' + '</label>' +
       '<input class="input" name="instAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="5000" value="' + esc(inst.amount || '') + '" /></div>' +
@@ -1406,7 +1534,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         return '<option value="' + p + '" ' + (inst.every === p ? 'selected' : '') + '>' + ({day:'Daily',week:'Weekly',month:'Monthly (30 days)'})[p] + '</option>';
       }).join('') + '</select></div></div>' +
 
-      '<div class="field terms-installment" style="display:' + (showInst ? 'block' : 'none') + '">' +
+      '<div class="field terms-installment kandhi-only" id="kandhi-hint" aria-live="polite"></div>'+
+      '<div class="field terms-installment ordinary-only" style="display:' + (showInst ? 'block' : 'none') + '">' +
       '<div class="field" style="margin-top:10px"><label>' + esc(t('int_when')) + '</label>' +
       '<select class="input" name="interestWhen">' +
       '<option value="first" ' + (d.interestWhen === 'first' ? 'selected' : '') + '>' + esc(t('int_first')) + '</option>' +
@@ -1423,10 +1552,6 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div><label>Charge periods</label><input class="input" name="instUnits" type="number" step="any" min="0" inputmode="decimal" value="'+esc(d.instUnits||'')+'"></div></div>'+
       '<div id="inst-hint" aria-live="polite" style="background:#eff7fd;border-radius:14px;padding:14px;margin-top:14px;color:#18496a;font-size:14px"></div></div>' +
 
-
-
-
-
       '<div class="field terms-date" style="display:' + (d.type === 'none' ? 'none' : 'block') + '"><label>' + esc(t('start_date')) + '</label>' +
       '<input class="input" name="startDate" type="date" value="' + esc(d.startDate) + '" /></div>' +
 
@@ -1438,14 +1563,21 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   /* ---------- transaction form ---------- */
+  function paymentSplit(k,amount,date){
+    if(!amount||amount<=0)return '';
+    const paid=k.txns.reduce((sum,x)=>sum+(x.dir==='got'&&x.date<=date?Math.round(x.amount*100):0),0);
+    const interest=(kandhiInterest(k,paid+Math.round(amount*100))-kandhiInterest(k,paid))/100;
+    return 'Principal '+money(round2(amount-interest))+' · Interest '+money(interest);
+  }
   function txnFormView(id) {
     var k = db.khatas.filter(function (x) { return x.id === id; })[0];
     if (!k) { location.hash = '#/'; return ''; }
     var s = computeKhata(k);
-    var prefill=k.type==='installment'?(pendingEmis(k)[0]||{}).amt||'':'';
+    var settling=k.planVersion && location.hash==='#/tx/'+k.id+'/settle';
+    var prefill=settling?installmentInfo(k).remaining:scheduledType(k.type)?(pendingEmis(k)[0]||{}).amt||'':'';
     return topbar() + '<main>' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
-      '<h1>' + esc(t('add_transaction')) + '</h1></div>' +
+      '<h1>' + esc(settling?'Full balance payment':t('add_transaction')) + '</h1></div>' +
       '<div class="card" style="display:flex;align-items:center;gap:12px">' + avatar(k.name) +
       '<div><div style="font-weight:650">' + esc(k.name) + '</div>' +
       '<div class="small ' + (s.net >= 0 ? 'green' : 'red') + '">' + esc(s.net >= 0 ? t('youll_get') : t('youll_give')) + ' ' + money(Math.abs(s.net)) + '</div></div></div>' +
@@ -1456,11 +1588,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<button type="button" class="on gave" data-dir="gave">' + esc(t('you_gave')) + '</button>' +
       '<button type="button" data-dir="got">' + esc(t('you_got')) + '</button></div>' +
       '<div class="field"><label>' + esc(t('amount')) + '</label>' +
-      '<input class="amount-input" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0" value="' + prefill + '" /></div>' +
+      '<input class="amount-input" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0" value="' + prefill + '" />'+
+      (k.type==='kandhi'?'<div class="due-box" style="margin-top:8px" id="kandhi-payment" aria-live="polite">'+esc(paymentSplit(k,prefill,todayISO()))+'</div>':'')+'</div>' +
       '<div class="row-2"><div class="field"><label>' + esc(t('date')) + '</label>' +
       '<input class="input" name="date" type="date" value="' + todayISO() + '" required /></div>' +
       '<div class="field"><label>' + esc(t('note')) + '</label>' +
-      '<input class="input" name="note" maxlength="60" placeholder="Cash / UPI" /></div></div>' +
+      '<input class="input" name="note" maxlength="60" placeholder="Cash / UPI" value="' + (settling?'Settlement':'') + '" /></div></div>' +
       '<div class="field"><label>' + esc(t('payment_mode')) + '</label>' +
       '<select class="input" name="mode" id="pay-mode">' + payOptions('cash') + '</select></div>' +
       mixedBoxHTML() +
@@ -1538,10 +1671,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   /* ---------- calculator ---------- */
   function calculatorView() {
     var c = state.calc || { mode: 'simple', principal: 100000, rate: 2, per: 'month', value: 12, unit: 'month' };
-    var res = state.calc ? calcInterest(c.principal, c.rate, c.unit === 'year' ? c.value * 12 : c.value, c.mode, c.per) : null;
+    var res = state.calc ? calcInterest(c.principal, c.rate, c.unit === 'year' ? c.value * 365/30 : c.value, c.mode, c.per) : null;
     var rows = '';
+    if(res&&!Number.isFinite(res.total)){toast('Result is too large. Check the rate and duration.');res=null;}
     if (res) {
-      var months = c.unit === 'year' ? c.value * 12 : c.value;
+      var months = c.unit === 'year' ? c.value * 365/30 : c.value;
       var step = Math.max(1, Math.round(months / 6));
       for (var m = step; m <= months; m += step) {
         var r = calcInterest(c.principal, c.rate, m, c.mode, c.per);
@@ -1549,12 +1683,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       }
       if (months % step !== 0) {
         var rr = calcInterest(c.principal, c.rate, months, c.mode, c.per);
-        rows += '<tr><td>' + months + ' ' + t('month') + '</td><td class="r">' + money(rr.interest) + '</td><td class="r">' + money(rr.total) + '</td></tr>';
+        rows += '<tr><td>' + round2(months) + ' ' + t('month') + '</td><td class="r">' + money(rr.interest) + '</td><td class="r">' + money(rr.total) + '</td></tr>';
       }
     }
     return topbar() + '<main>' +
       '<div class="page-head"><h1>' + esc(t('interest_calc')) + '</h1></div>' +
-      '<form class="form card" id="calc-form">' +
+      '<form class="form card" id="calc-form" data-mode="' + esc(c.mode) + '">' +
       '<div class="seg"><button type="button" class="' + (c.mode === 'simple' ? 'on' : '') + '" data-mode="simple">' + esc(modeLabel('simple')) + '</button>' +
       '<button type="button" class="' + (c.mode === 'compound' ? 'on' : '') + '" data-mode="compound">' + esc(modeLabel('compound')) + '</button></div>' +
       '<div class="field"><label>' + esc(t('principal')) + '</label>' +
@@ -1570,6 +1704,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="field"><label>' + esc(t('unit')) + '</label><select class="input" name="unit">' +
       '<option value="month" ' + (c.unit === 'month' ? 'selected' : '') + '>' + esc(t('month')) + '</option>' +
       '<option value="year" ' + (c.unit === 'year' ? 'selected' : '') + '>' + esc(t('year')) + '</option></select></div></div>' +
+      '<p class="hint">1 month = 30 days. 1 year = 365 days. Diary buffers apply only in Installment Khata.</p>'+
       '<button class="btn primary block" type="submit">' + icon('calc', 18) + esc(t('calculator')) + '</button></form>' +
       (res ? '<div class="card" style="margin-top:12px;background:linear-gradient(160deg,#0A6DB4,#005A9E);color:#fff;border:0">' +
         '<div class="hero-top" style="color:#fff;opacity:.85">' + esc(t('total_interest')) + '</div>' +
@@ -1607,7 +1742,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }).join('');
     var rows = db.khatas.map(function (k) {
       var s = computeKhata(k);
-      return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r ' + (s.net > 0 ? 'green' : s.net < 0 ? 'red' : '') + '">' + money(s.net) + '</td><td class="r">' + money(s.interest) + '</td></tr>';
+      return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r ' + (s.net > 0 ? 'green' : s.net < 0 ? 'red' : '') + '">' + money(s.net) + '</td><td class="r">' + money(s.earned??s.interest) + '</td></tr>';
     }).join('');
 
     return topbar() + '<main>' +
@@ -1618,6 +1753,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="stat"><span>' + esc(t('interest_earned')) + '</span><b>' + money(tt.interest) + '</b></div>' +
       '<div class="stat"><span>' + esc(t('total_khatas')) + '</span><b>' + db.khatas.length + '</b></div>' +
       '</div>' +
+      (db.khatas.some(k=>k.type==='kandhi')?'<div class="card" style="margin-top:12px"><div class="card-title">Kandhi income</div>'+
+        '<div class="kv"><span>File charges at disbursement</span><b>'+money(tt.fees)+'</b></div>'+
+        '<div class="kv"><span>Interest recovered</span><b>'+money(tt.kandhiInterest)+'</b></div>'+
+        '<div class="kv"><span>Kandhi income to date</span><b>'+money(tt.kandhiIncome)+'</b></div>'+
+        '<div class="kv"><span>All accounts · Interest + fees</span><b>'+money(tt.income)+'</b></div></div>':'')+
+      '<p class="hint">Kandhi interest is recognized with each payment. Installment income counts only interest recovered after principal. Simple and compound accounts include accrued interest. Borrowing costs are excluded from income.</p>'+
       '<div class="h2">' + esc(t('net_flow')) + '</div>' +
       '<div class="card"><div class="kv small"><span style="color:var(--blue)">\u25A0 ' + esc(t('you_gave')) + '</span><span style="color:#9CC3E2">\u25A0 ' + esc(t('you_got')) + '</span></div>' +
       '<div class="bars">' + bars + '</div></div>' +
@@ -1738,6 +1879,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     lines.push(k.name + ' - ' + (db.settings.business || 'ByajKhata'));
     lines.push((Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': ' + money(Math.abs(s.net)));
     if(k.planVersion){
+      if(k.type==='kandhi')lines.push('File charge deducted: '+money(s.fee),'Net disbursement: '+money(k.instDisbursed));
       lines.push('Principal outstanding: '+money(Math.abs(s.principal)));
       lines.push((k.loanDir==='got'?'Interest paid: ':'Interest recovered: ')+money(Math.abs(s.interest)));
       lines.push('Unpaid through today: '+money(installmentInfo(k).dueNow));
@@ -1753,7 +1895,25 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     const freq={day:'Daily',week:'Weekly',month:'Monthly (30 days)'}[info.every]||info.every;
     const metric=(label,value)=>'<div><span>'+label+'</span><b>'+esc(value)+'</b></div>';
     const m=v=>esc(money(v));
+    const isK=k.type==='kandhi';
     const rows=[];
+    // Allocate each receipt's exact share across its installments in date order.
+    if(isK){
+      const byTx=new Map();
+      for(let n=1;n<=info.count;n++)for(const part of info.row(n).parts){
+        if(!byTx.has(part.x))byTx.set(part.x,[]);
+        byTx.get(part.x).push(part);
+      }
+      let received=0,interest=0;
+      for(const x of k.txns.slice().sort((a,b)=>a.date.localeCompare(b.date))){
+        for(const piece of byTx.get(x)||[]){
+          received+=piece.part;
+          const next=kandhiInterest(k,received);
+          piece.interest=(next-interest)/100;piece.principal=(piece.part-next+interest)/100;
+          interest=next;
+        }
+      }
+    }
     for(let n=1;n<=info.count;n++){
       const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
       const last=parts.length?parts[parts.length-1].x.date:'';
@@ -1764,18 +1924,21 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         x.mode?shortMode(x.mode):x.note==='Settlement'?'Settlement':'—');
       rows.push('<tr data-installment="'+n+'"><td>'+n+'</td><td>'+fmtDate(e.due)+'</td>'+
         '<td class="r">'+m(e.value)+'</td><td>'+lines(({x})=>fmtDate(x.date))+'</td>'+
-        '<td class="r">'+lines(({part})=>m(part/100))+'</td><td>'+lines(mode)+'</td>'+
+        '<td class="r">'+lines(({part,principal,interest})=>m(part/100)+(isK?'<br><small>P '+m(principal)+'<br>I '+m(interest)+'</small>':''))+'</td><td>'+lines(mode)+'</td>'+
         '<td class="r">'+m(e.amt)+'</td><td class="'+(!e.amt?'done':e.due<now?'late':'')+'">'+status+'</td></tr>');
     }
     return '<article class="stmt repayment"><div class="sh"><div><h1>'+esc(db.settings.business||'ByajKhata')+
-      '</h1><strong>Installment statement</strong></div><div class="r">'+(borrowed?'Loan taken':'Loan given')+
+      '</h1><strong>'+(isK?'Kandhi statement':'Installment statement')+'</strong></div><div class="r">'+(borrowed?'Loan taken':'Loan given')+
       '<br>As of '+fmtDate(now)+'</div></div>'+
       '<div class="identity"><b>'+esc(k.name)+'</b> '+esc(k.phone||'')+' &nbsp; · &nbsp; Start '+fmtDate(k.startDate)+
       ' &nbsp; · &nbsp; '+esc(freq)+' &nbsp; · &nbsp; '+info.count+' installments</div>'+
       '<div class="figures">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Net received':'Net disbursed',money(k.instDisbursed))+
       metric('Contracted interest',money(k.instInterest))+metric('Total repayment',money(info.total))+
       metric(borrowed?'Total repaid':'Total collected',money(info.paid))+metric(borrowed?'Interest paid':'Interest recovered',money(Math.abs(s.interest)))+
-      metric('Due without interest',money(Math.abs(s.principal)))+metric('Due with interest',money(info.remaining))+'</div>'+
+      metric('Due without interest',money(Math.abs(s.principal)))+metric('Due with interest',money(info.remaining))+
+      (isK?metric('File charge deducted',money(s.fee))+metric('Principal recovered',money(s.principalRecovered))+
+      metric('Interest remaining',money(round2(k.instInterest-s.interest)))+metric('Total income to date',money(s.income)):'')+'</div>'+
+      (isK?'<p>Received amounts include principal (P) and interest (I). The file charge was deducted at disbursement.</p>':'')+
       '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(info.count-info.paidCount)+' remaining</b>'+
       '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span><span>Next unpaid EMI <b>'+(fmtDate(info.nextDue)||'—')+'</b></span></div>'+
       '<table><colgroup>'+[5,14,12,14,12,16,12,15].map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
@@ -1783,10 +1946,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '</th><th>Payment mode</th><th class="r">Unpaid</th><th>Status</th></tr></thead><tbody>'+rows.join('')+
       '<tr class="grand"><td colspan="2">Total</td><td class="r">'+m(info.total)+'</td><td></td><td class="r">'+m(info.paid)+
       '</td><td></td><td class="r">'+m(info.remaining)+'</td><td>'+info.count+' EMIs</td></tr></tbody></table>'+
-      '<p>Unpaid amounts include future installments. Payments reduce principal first. Only the excess is counted as interest.</p></article>';
+      '<p>Unpaid amounts include future installments. '+(isK?'Interest is recognized proportionally as payments are received.':'Payments reduce principal first. Only the excess is counted as interest.')+'</p></article>';
   }
   function khataStatement(k, s) {
-    if(k.type==='installment' && hasEmiPlan(k))return repaymentStatement(k,s);
+    if(scheduledType(k.type) && hasEmiPlan(k))return repaymentStatement(k,s);
     var rows = (k.txns || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) {
       return '<tr><td>' + fmtDate(x.date) + '</td><td>' + (x.dir === 'gave' ? t('you_gave') : t('you_got')) + '</td>' +
         '<td>' + esc(x.note || '') + '</td><td>' + modeCell(x) + '</td>' +
@@ -1807,6 +1970,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
       (k.type === 'none' ? '' : '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>') +
       '<div>' + esc(Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
+      (db.khatas.some(k=>k.type==='kandhi')?'<p>Kandhi file charges <b>'+money(tt.fees)+'</b> · Kandhi interest <b>'+money(tt.kandhiInterest)+'</b> · Kandhi income <b>'+money(tt.kandhiIncome)+'</b></p>':'')+
       '<p>For installment accounts, principal is the unpaid principal and interest is the amount already recovered or paid. The balance includes all unpaid installments.</p>'+
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
@@ -1827,6 +1991,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<table><thead><tr><th>' + esc(t('name')) + '</th><th>' + esc(t('khata_types')) + '</th>' +
       '<th class="r">' + esc(t('principal')) + '</th><th class="r">' + esc(t('interest')) + '</th>' +
       '<th class="r">' + esc(t('total_balance')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (db.khatas.some(k=>k.type==='kandhi')?'<p>Kandhi file charges <b>'+money(tt.fees)+'</b> · Kandhi interest <b>'+money(tt.kandhiInterest)+'</b> · Kandhi income <b>'+money(tt.kandhiIncome)+'</b></p>':'')+
       '<p>For installment accounts, principal is the unpaid principal and interest is the amount already recovered or paid. The balance includes all unpaid installments.</p>'+
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
@@ -1869,7 +2034,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     else if (r.name === 'edit' && r.id) html = khataFormView(r.id);
     else if (r.name === 'tx' && r.id) html = txnFormView(r.id);
     else if (r.name === 'emi' && r.id) html = emiView(r.id);
-    else if (r.name === 'adv' && r.id) html = advanceView(r.id);
+    else if (r.name === 'adv' && r.id) html = db.khatas.some(k=>k.id===r.id&&scheduledType(k.type))?txnFormView(r.id):advanceView(r.id);
     else if (r.name === 'calculator') html = calculatorView();
     else if (r.name === 'reports') html = reportsView();
     else if (r.name === 'settings') html = settingsView();
@@ -1879,13 +2044,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     renderModal();
     var planForm=$('#khata-form');
     if(planForm){
+      syncPlanFields(planForm);
       var oldPlan=db.khatas.find(x=>x.id===planForm.dataset.id);
+      planForm.dataset.override=oldPlan&&oldPlan.manualPeriod?'yes':'';
       planForm.dataset.initial=oldPlan&&oldPlan.driver==='cash'?'cash':'rate';
       updateInstHint();
     }
     if($('#txn-form')){
       var account=db.khatas.find(x=>x.id===$('#txn-form').dataset.k);
-      if(account&&account.type==='installment'){
+      if(account&&scheduledType(account.type)){
         $('#dir-seg [data-dir="'+(account.loanDir==='got'?'gave':'got')+'"]').click();
         $('#dir-seg [data-dir]:not(.on)').disabled=true;
       }
@@ -1933,7 +2100,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (open) { location.hash = '#/khata/' + open.getAttribute('data-open'); return; }
 
     var filt = closest(e.target, '[data-filter]');
-    if (filt) { state.filter = filt.getAttribute('data-filter'); render(); return; }
+    if (filt) { state.listLimit=60;state.filter = filt.getAttribute('data-filter'); render(); return; }
 
     var lang = closest(e.target, '[data-lang]');
     if (lang) { db.settings.lang = lang.getAttribute('data-lang'); save(); render(); return; }
@@ -1978,9 +2145,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var interest = tp === 'simple' || tp === 'compound';
       $$('.terms-interest', form).forEach(function (x) { x.style.display = interest ? 'block' : 'none'; });
       $$('.terms-compound', form).forEach(function (x) { x.style.display = tp === 'compound' ? 'block' : 'none'; });
-      $$('.terms-installment', form).forEach(function (x) { x.style.display = tp === 'installment' ? 'block' : 'none'; });
+      $$('.terms-installment', form).forEach(function (x) { x.style.display = scheduledType(tp) ? 'block' : 'none'; });
       $$('.terms-date', form).forEach(function (x) { x.style.display = tp === 'none' ? 'none' : 'block'; });
-      if (tp === 'installment') updateInstHint();
+      $$('.terms-installment input,.terms-installment select,.terms-interest input,.terms-interest select,.terms-compound select',form)
+        .forEach(el=>el.disabled=el.closest('.terms-installment')?!scheduledType(tp):!interest);
+      if(tp==='kandhi'&&!form.dataset.id&&!form.dataset.frequencySet)form.elements.instEvery.value='day';
+      syncPlanFields(form);
+      if(scheduledType(tp))updateInstHint();
       return;
     }
 
@@ -1997,6 +2168,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var kid = act.getAttribute('data-k');
     var k = kid ? db.khatas.filter(function (x) { return x.id === kid; })[0] : null;
 
+    if(a==='more-accounts'){state.listLimit=(state.listLimit||60)+60;render();return;}
     if (a === 'toggle-search') {
       state.showSearch = !state.showSearch;
       if (!state.showSearch) state.query = '';
@@ -2024,6 +2196,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       return;
     }
     if (a === 'save-collection' && k) {
+      if(act.disabled)return;
       var rows = $$('#emi-rows [data-emi-row]').filter(function (r) { return $('[data-pick]', r).checked; });
       if (!rows.length) { toast(t('emi_pick_none')); return; }
       var badDate = false, futureDate = false, picked = [];
@@ -2045,7 +2218,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           mode: $('[data-f="mode"]', r).value, note: 'EMI ' + n + ' \u00B7 due ' + fmtDate(due), interest: 0
         });
       });
-      save(); go('#/khata/' + k.id); toast(rows.length + ' ' + t('emi_saved')); return;
+      save();act.disabled=true; go('#/khata/' + k.id); toast(rows.length + ' ' + t('emi_saved')); return;
     }
     if (a === 'print-all') { doPrint(allStatement()); return; }
     if (a === 'share-text' && k) { window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(waText(k, computeKhata(k))), '_blank'); return; }
@@ -2056,9 +2229,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       save(); render(); return;
     }
     if (a === 'del-txn') {
-      if (!k || !confirm(t('delete_txn_q'))) return;
+      if (!k) return;
       var tid = act.getAttribute('data-t');
       if(opening(k)&&opening(k).id===tid)return toast('Use Edit to change the loan.');
+      if(!confirm(t('delete_txn_q')))return;
       k.txns = k.txns.filter(function (x) { return x.id !== tid; });
       save(); render(); toast(t('deleted')); return;
     }
@@ -2071,6 +2245,12 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (a === 'settle') {
       if (!k) return;
       if(review(k))return toast('Review and save the plan in Edit first.');
+      if(k.planVersion){
+        const due=installmentInfo(k).remaining;
+        if(!due)return toast(t('settled_tab'));
+        state.sheet=null;renderModal();
+        go('#/tx/'+k.id+'/settle');return;
+      }
       if (!confirm(t('settle_q'))) return;
       var s = computeKhata(k);
       if (Math.abs(s.net) < 0.005) { toast(t('settled_tab')); return; }
@@ -2082,13 +2262,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if (a === 'export-csv') {
       if (!db.khatas.length) { toast(t('no_data')); return; }
-      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split']];
+      var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split','Kandhi file charge','Kandhi principal recovered','Kandhi interest recovered','Kandhi income']];
       db.khatas.forEach(function (kk) {
+        const splits=kandhiEntries(kk);
         (kk.txns || []).forEach(function (x) {
-          out.push([kk.name, kk.type, x.date, x.dir, x.amount, (x.note || '').replace(/"/g, "'"), (x.mode || ''), mixedParts(x)]);
+          const share=splits.get(x), fee=kk.type==='kandhi'&&x.opening?kk.fileCharge:'';
+          out.push([kk.name, kk.type, x.date, x.dir, x.amount, x.note || '', (x.mode || ''), mixedParts(x),fee,share?.principal??'',share?.interest??'',share?.interest??fee]);
         });
       });
-      var csv = out.map(function (r) { return r.map(function (v) { return '"' + v + '"'; }).join(','); }).join('\n');
+      var csv = '\uFEFF'+out.map(function (r) { return r.map(function (v) { return '"' + String(v??'').replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
       downloadFile('byajkhata-' + todayISO() + '.csv', csv, 'text/csv');
       toast(t('saved')); return;
     }
@@ -2102,7 +2284,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       db.settings.pin = pin; save(); state.unlocked = true; render(); toast(t('saved')); return;
     }
     if (a === 'remove-pin') { db.settings.pin = ''; state.unlocked = true; save(); render(); toast(t('deleted')); return; }
-    if (a === 'lock-now') { state.unlocked = false; state.pin = ''; render(); return; }
+    if (a === 'lock-now') { const printRoot=$('#print-root');if(printRoot)printRoot.innerHTML='';state.unlocked = false; state.pin = ''; render(); return; }
     if (a === 'reset-all') {
       if (!confirm('This deletes all your khatas on this device. Continue?')) return;
       db = blankDB(); db.khatas = demoData(); save(); state.unlocked = true; render(); toast(t('saved')); return;
@@ -2120,6 +2302,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   });
 
   document.addEventListener('change', function (e) {
+    if(e.target.tagName==='SELECT'&&closest(e.target,'#khata-form .terms-installment')){updateInstHint(e.target.name);return;}
     var cur = closest(e.target, '[data-currency]');
     if (cur) { db.settings.currency = cur.value; save(); render(); return; }
     const pick=closest(e.target,'[data-pick]');
@@ -2141,21 +2324,33 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var reader = new FileReader();
       reader.onload = function () {
         try {
-          var p = JSON.parse(String(reader.result));
-          if (!p || !Array.isArray(p.khatas)) throw new Error('bad');
-          p.settings = Object.assign(blankDB().settings, p.settings || {});
-          db = p; save(); state.unlocked = !db.settings.pin; render(); toast(t('imported'));
+          const p=readBook(String(reader.result),true);
+          if(!confirm('Restore '+p.khatas.length+' accounts? This replaces all '+db.khatas.length+' current accounts on this device.'))return;
+          db=p;
+          try{save();}catch(e){return;}
+          state.unlocked=!db.settings.pin;state.pin='';state.query='';state.filter='all';state.sheet=null;state.reminderFor=null;
+          render();toast(t('imported'));
         } catch (err) { toast(t('invalid_file')); }
+        finally{restore.value='';}
       };
+      reader.onerror=()=>{restore.value='';toast('File could not be read.');};
       reader.readAsText(file);
     }
   });
 
   document.addEventListener('input', function (e) {
+    const output=$('#kandhi-payment');
+    if(output&&['amount','date'].includes(e.target.name)){
+      const f=$('#txn-form'),k=db.khatas.find(x=>x.id===f.dataset.k),amt=+f.elements.amount.value;
+      output.textContent=amt>computeKhata(k).net?'Payment exceeds the outstanding balance.':paymentSplit(k,amt,f.elements.date.value||todayISO());
+    }
     if (e.target.getAttribute && e.target.getAttribute('data-part')) { updateMixedTotal(); return; }
-    if(closest(e.target,'#khata-form .terms-installment')) {updateInstHint(e.target.name);return;}
+    if(closest(e.target,'#khata-form .terms-installment')) {
+      if(e.target.name==='instEvery')$('#khata-form').dataset.frequencySet='yes';
+      updateInstHint(e.target.name);return;
+    }
     if (e.target.id === 'q') {
-      state.query = e.target.value;
+      state.listLimit=60;state.query = e.target.value;
       var pos = e.target.selectionStart;
       render();
       var q = $('#q');
@@ -2167,6 +2362,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var f = e.target;
     if (f.id === 'khata-form') {
       e.preventDefault();
+      if(f._saved)return;
       var fd = new FormData(f);
       var name = String(fd.get('name') || '').trim();
       if (!name) return;
@@ -2175,13 +2371,19 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var k = id ? db.khatas.filter(function (x) { return x.id === id; })[0] : null;
 
       var op=opening(k), plan=updateInstHint();
-      if(k && k.txns.length && type!==k.type && [type,k.type].includes('installment'))return toast('Create a separate khata for this loan.');
+      const loanDirection=type==='kandhi'?'gave':String(fd.get('loanDir')||'gave');
+      if(k && k.txns.length && type!==k.type && [type,k.type].some(scheduledType))return toast('Create a separate khata for this loan.');
       if(plan){
         if(plan.err)return toast(plan.err);
+        if(isoOf(toDate(fd.get('startDate')||todayISO())).length!==10||!validDate(addDays(fd.get('startDate')||todayISO(),+fd.get('instCount')*PERIOD_DAYS[fd.get('instEvery')])))return toast('Check the schedule end date.');
         var start=fd.get('startDate')||todayISO();
-        if(start>todayISO())return toast(t('date_future'));
+        if(!validDate(start)||start>todayISO())return toast(t('date_future'));
         var receipts=k?k.txns.filter(x=>x!==op):[];
-        if(receipts.some(x=>x.date<start||x.dir===fd.get('loanDir')||x.date>todayISO()))return toast('Check existing transaction dates and direction.');
+        if(k&&k.planVersion&&receipts.length && (start!==k.startDate || +fd.get('instCount')!==k.installments.count ||
+          +fd.get('instAmount')!==k.installments.amount || fd.get('instEvery')!==k.installments.every ||
+          plan.net!==k.instDisbursed || plan.amt!==k.instTotal || (type==='kandhi'&&k.fileCharge!==plan.fee)) &&
+          !confirm('This will recalculate the schedule and outstanding balance for '+receipts.length+' existing payments. Continue?'))return;
+        if(receipts.some(x=>x.date<start||x.dir===loanDirection||x.date>todayISO()))return toast('Check existing transaction dates and direction.');
         if(round2(receipts.reduce((s,x)=>s+num(x.amount),0))>plan.amt)return toast('Payments exceed the revised total.');
         if(k && review(k) && !confirm('Verify the old loan before updating. Net '+money(plan.net)+', interest '+money(plan.i)+', total '+money(plan.amt)+'. Keep all repayments?'))return;
       }
@@ -2196,41 +2398,32 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       k.phone = String(fd.get('phone') || '').trim();
       k.type = type;
       k.startDate = String(fd.get('startDate') || todayISO());
-      k.rate = (type === 'none' || type === 'installment') ? 0 : num(fd.get('rate'));
+      k.rate = (type === 'none' || scheduledType(type)) ? 0 : num(fd.get('rate'));
       k.ratePeriod = String(fd.get('ratePeriod') || 'month');
       k.compoundEvery = String(fd.get('compoundEvery') || 'month');
-      k.loanDir = String(fd.get('loanDir') || 'gave');
+      k.loanDir = loanDirection;
       k.interestWhen = String(fd.get('interestWhen') || 'last');
       k.instRate = type === 'installment' ? Number(fd.get('instRate')) : 0;
       k.instRatePeriod = String(fd.get('instRatePeriod') || 'month');
-      k.loanAmount = type === 'installment' ? round2(num(fd.get('loanAmount'))) : 0;
+      k.loanAmount = scheduledType(type) ? round2(num(fd.get('loanAmount'))) : 0;
       k.instInterest = 0; k.instTotal = 0; k.instDisbursed = k.loanAmount;
-      if (type === 'installment') {
+      if (scheduledType(type)) {
         var instN = Math.max(0, Math.round(num(fd.get('instCount'))));
         k.installments = {
           amount: num(fd.get('instAmount')),
           count: instN,
           every: String(fd.get('instEvery') || 'month')
         };
-        k.planVersion=2;k.driver=f.dataset.driver;k.instUnits=+fd.get('instUnits');
+        k.planVersion=2;k.manualPeriod=plan.manualPeriod;k.driver=f.dataset.driver;k.instUnits=+fd.get('instUnits');
+        if(type==='kandhi'){
+          k.planVersion=3;k.fileCharge=plan.fee;k.interestWhen='last';k.instRatePeriod='term';k.instUnits=1;
+          k.instRate=+(plan.i*100/k.loanAmount).toFixed(8);k.driver='emi';k.manualPeriod=false;
+        }
         k.instInterest=plan.i;k.instTotal=plan.amt;k.instDisbursed=plan.net;
         k.installments.finalEmi=plan.finalEmi;
         if(!op){op={id:uid(),interest:0};k.txns.unshift(op);}
         Object.assign(op,{opening:true,amount:plan.net,dir:k.loanDir,date:k.startDate,
           note:t(k.loanDir==='got'?'loan_taken':'loan_given')+(k.interestWhen==='first'?' · '+t('int_first'):'')});
-
-
-
-
-
-
-
-
-
-
-
-
-
 
       } else if (!k.installments) {
         /* keep an older EMI plan when a non-installment khata is edited */
@@ -2238,21 +2431,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       }
       k.note = String(fd.get('note') || '').trim();
 
-
-
-
-
-
-
-
-      save();
+      save();if(f.tagName==='FORM')f._saved=true;
       go('#/khata/' + k.id);
       toast(t('saved'));
       return;
     }
 
     if (f.id === 'txn-form') {
-      e.preventDefault();
+      e.preventDefault();if(f._saved)return;
       var kid = f.getAttribute('data-k');
       var kk = db.khatas.filter(function (x) { return x.id === kid; })[0];
       if (!kk) return;
@@ -2282,14 +2468,17 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         mode: payMode,
         interest: 0
       };
+      tx.manual=true;
+      if(!validDate(tx.date)||tx.date>todayISO())return toast(t('date_future'));
       if (parts) tx.parts = parts;
-      if(kk.type==='installment'){
+      if(scheduledType(kk.type)){
+        if(location.hash==='#/tx/'+kk.id+'/settle'&&tx.amount!==installmentInfo(kk).remaining)return toast('Enter the full outstanding amount or use Add transaction for partial payments.');
         if(review(kk))return toast('Review and save the plan in Edit first.');
         if(tx.date<kk.startDate||tx.date>todayISO())return toast('Use a date between loan start and today.');
         if(tx.dir===kk.loanDir||amount>installmentInfo(kk).remaining)return toast('Check payment direction and outstanding balance.');
       }
       kk.txns.push(tx);
-      save();
+      save();f._saved=true;
       var wantWA = $('#wa-toggle') && $('#wa-toggle').classList.contains('on');
       go('#/khata/' + kk.id);
       toast(t('saved'));
@@ -2306,7 +2495,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (f.id === 'adv-form') {
       e.preventDefault();
       var ka = db.khatas.filter(function (x) { return x.id === f.getAttribute('data-k'); })[0];
-      if (!ka) return;
+      if (!ka || scheduledType(ka.type)) return;
       var afd = new FormData(f);
       var amt = round2(num(afd.get('amount')));
       if (amt <= 0) { toast(t('amount')); return; }
@@ -2372,7 +2561,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     document.getElementById('app').innerHTML =
       '<div style="padding:24px;font-family:sans-serif"><b>App load error</b><p style="color:#B00">' +
       esc(err && err.message ? err.message : String(err)) +
-      '</p><p style="color:#666;font-size:13px">Open Settings and use Reset if the saved data is bad.</p></div>';
+      '</p><p style="color:#666;font-size:13px">Do not clear browser storage. Save a copy of the original data for recovery.</p></div>';
+    try{
+      const raw=localStorage.getItem(KEY);
+      if(raw!==null){
+        const btn=document.createElement('button');btn.className='btn primary';btn.textContent='Download original data';
+        btn.onclick=()=>downloadFile('recovery-'+todayISO()+'.json',raw);
+        document.getElementById('app').appendChild(btn);
+      }
+    }catch(ignored){}
   }
 })();
 </script>
