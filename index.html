@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0060A8" />
-<meta name="description" content="ByajKhata clone - udhaar khata, byaj (interest) hisaab, reminders and statements. Works offline in your browser." />
-<title>ByajKhata - Interest Khata</title>
+<meta name="theme-color" content="#08334a" />
+<meta name="description" content="ByajKhata - udhaar khata, byaj (interest) hisaab, reminders and statements. Works offline in your browser." />
+<title>ByajKhata · Lending workspace</title>
 <style>
 :root{
   --blue:#0060A8; --blue-l:#E9F2FA; --blue-xl:#F4F9FD;
@@ -489,6 +489,320 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
 .pen .card,.pen .btn{margin-top:12px}.pen .btn{font-size:13px;padding:11px 8px}.pen label{display:block;font-size:13px;font-weight:600;margin:16px 0 6px}.pen label .input{display:block;width:100%;min-width:0;margin-top:6px}.pen .card{overflow-wrap:anywhere}.penreceipt{border-top:1px solid var(--line);margin-top:14px;padding-top:8px;font-size:13px}.pen .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.pen .stat{overflow-wrap:anywhere}.pen .btn.red{color:#b42318;background:#fff2ef}
 .fc .grid2 label{min-width:0;margin-top:8px}.fc .grid2{align-items:end}.fc-total{margin-top:14px;background:linear-gradient(120deg,#075d9e,#074372);color:white;border-radius:16px;padding:18px;font-size:13px}.fc-total strong{display:block;font-size:28px;margin:4px 0 9px}.fc-total p{color:#ffe5ae;margin:8px 0 0}.fc-period{background:#e7f5f1;color:#065f57;font-weight:650;font-size:13px;padding:12px;border-radius:10px;margin:12px 0 4px}.fc-summary{break-inside:avoid;overflow-wrap:anywhere}.fc-summary h3{color:#065f57;margin:8px 0}.fc-summary p{font-size:13px}.fc-summary .kv{display:flex;justify-content:space-between;gap:8px}.actions .fc-btn{min-width:0;font-size:clamp(10px,2.6vw,12px);color:#005789}.fc-btn .ai{background:#e6f2fc}.actions.closed{grid-template-columns:1fr 1fr}
+/* Adaptive workspace */
+@media screen {
+:root{--ink:#112e44;--ink-2:#354f63;--muted:#607789;--line:#dbe5eb;--bg:#f2f6f8;--blue:#006e69;--blue-l:#dff4ef;--blue-xl:#f2fcf9;--green:#057353;--red:#ba3945;--r:16px;--shadow:0 3px 9px #14334c05,0 1px 2px #14334c04;--ocean:radial-gradient(ellipse 60% 150% at 106% 120%,#00857777,transparent),linear-gradient(113deg,#0b2d48 0%,#0a4358 58%,#075960)}
+body{background:var(--bg);font-variant-numeric:tabular-nums}
+.app,.app.wide,.app .nav{max-width:none;box-shadow:none}
+.app{overflow:visible;width:100%}
+main,.app .board{width:100%;margin:0 auto;max-width:1470px;padding:18px clamp(12px,3vw,40px) calc(106px + env(safe-area-inset-bottom));min-width:0}
+main>*{min-width:0}
+button,a,.row{touch-action:manipulation}
+:focus-visible{outline:3px solid #14ad9a;outline-offset:2px}
+input,select,textarea,.field,.row-2>*,.row-3>*,.kv>*,.seg>*,.grid2>*,.btn-row>*,.range-identity>*,.txn>*,.form>*,.dhead>div,.dhero>div,.drow>span,.row-main,.row-name>*{min-width:0}
+.kv,.txn,.stat,.amt,.hero-net,.detail-stats,.fc-total,.hero-split,.row-amt,.card,.dhead,.page-head,.topbar,.who{overflow-wrap:anywhere}
+.kv b{text-align:right}
+.row-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.btn-row{flex-wrap:wrap}.btn-row .btn{flex:1 1 120px}
+.app .topbar{min-height:62px;padding:8px clamp(12px,3vw,40px);gap:8px;background:#fffffffa;box-shadow:0 1px 5px #11283b03}
+.top-actions{margin-left:auto}
+.brand{display:flex;gap:9px}
+.mark{display:grid;place-items:center;border-radius:11px;background:#006d66;width:34px;height:34px}
+.mark svg{filter:brightness(0) invert(1)}
+.brand-name,.brand-name b{color:var(--ink);font-size:19px;letter-spacing:-.65px}.brand-name b{color:var(--blue)}
+.business,.app-date,.rail-top,.rail-label,.rail-tail,.desktop-search,.new-k,.ledger-head,.row-phone,.row-next,.sort-name{display:none}
+.nav{box-shadow:0 -3px 12px #06263406;padding-top:5px;z-index:48}
+.nav button{color:#516b7b;gap:4px;min-width:0}.nav button.on .nav-ic{background:#d5f3ec;border-radius:20px}
+.nav .nav-ic{height:28px}.fab,.btn.primary,.dhead button,#d-dates button{background:#006b65;border-color:#006b65;box-shadow:0 4px 10px #00494218}
+.fab{right:14px;bottom:calc(89px + env(safe-area-inset-bottom));border-radius:14px}
+.icon-btn{width:42px;height:42px;flex-shrink:0}
+.btn,.input,select.input,.seg button,.board select,.dtools button,.dhead button,.range-quick button{min-height:44px}
+.input,select.input,textarea.input,.amount-input,.dfilters select,.board input{border-color:#cddce4;border-radius:10px;max-width:100%;background:#fcfdfe}
+.input:focus,select.input:focus,.amount-input:focus,.searchbar:focus-within,.board input:focus{border-color:#158b7d;box-shadow:0 0 0 3px #14887919;background:#fff}
+.input[readonly],.input:disabled,.amount-input:disabled{background:#edf3f5;color:#526d7c}
+.field label,.pen label,.range-page label{font-size:13px;color:#29475a}
+.hint,.small{line-height:1.55}
+.btn.soft,.range-quick button,.due-box{background:#e7f5f3;color:#036962;border-color:#c3e2de}
+.page-head{margin:0 0 17px;min-height:40px}
+.page-head h1,.board h1{font-size:clamp(21px,2.5vw,30px);line-height:1.18;font-weight:740;letter-spacing:-.75px}
+.page-head h1.name-cut{max-width:none!important;white-space:normal}
+.card,.stat,.dmetric,.dlist,.action,.list,.loan-fields,#txn-form,#adv-form{border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);background:white}
+.card,.stat,.loan-fields,#txn-form,#adv-form{padding:clamp(14px,1.55vw,22px)}
+.card-title,.h2{font-size:14px;font-weight:700;color:#173d50;text-transform:none;letter-spacing:-.12px}
+.stat b{font-size:clamp(17px,1.7vw,23px);letter-spacing:-.5px}
+.stat span,.detail-stats span{font-size:12px}
+.hero,.detail-hero,.dhero,.range-summary,.fc-total,.calc-results>.card:first-child{background:var(--ocean)!important;color:white;border-radius:19px;box-shadow:0 7px 19px #0b465810}
+.hero,.detail-hero,.dhero{margin-top:0;padding:clamp(17px,2.2vw,30px)}
+.hero::after{display:none}
+.hero-split>div,.detail-stats div,.detail-stats.recovery div{background:#ffffff10;border:1px solid #ffffff29;color:white;border-radius:11px;min-width:0}
+.detail-stats.recovery div span,.detail-stats.recovery div b{color:inherit}
+.detail-stats.recovery span,.detail-stats span{font-weight:500;text-transform:none;letter-spacing:0;color:#ddf4f5;opacity:1}
+.detail-stats b{display:block;margin-top:3px;font-size:clamp(15px,1.42vw,20px)}
+.detail-hero .amt{margin-top:3px;font-size:clamp(29px,3vw,40px)}
+.hero-top button{width:36px;height:32px}
+.actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+.action{min-width:0;overflow-wrap:anywhere}
+.collection-actions .btn{border-radius:12px;min-height:48px}
+.collection-actions .range-open{background:var(--blue);color:white;border-color:var(--blue)}
+.detail-hero .avatar{flex-shrink:0}.who>div{min-width:0}
+.movements>.h2{display:flex;align-items:center;min-height:28px}
+.movements,.customer-grid>aside,.rep-pair>section,.calc-results,.post-info,.paired>section{min-width:0}
+.movements .card{max-height:70vh;overflow:auto}
+.txn .ta{max-width:38%;overflow-wrap:anywhere}
+.txn .del{flex-shrink:0}
+.count-label{font-size:12px;font-weight:650;background:#e0ebef;color:#38596b;border-radius:20px;padding:5px 10px}
+.list{overflow:hidden;gap:0}
+.list .row{cursor:pointer;box-shadow:none;border:none;border-top:1px solid #e6edef;border-radius:0;min-height:72px}
+.list .row:focus-visible{outline-offset:-3px}
+.row-name .tag{flex-shrink:0}
+.row-right{max-width:43%}.row-amt{min-width:0}.row-right .icon-btn{width:32px}
+.ledger-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,31%);gap:10px;margin:17px 0 12px;align-items:center}
+.searchbar,.toolbar{margin:0}.searchbar input{min-width:0;min-height:44px}
+#ledger-type{font-size:14px;padding:9px 7px;background:white}
+.ledger-tools .toolbar{grid-column:1/-1;justify-content:space-between}
+.chip{min-height:39px;padding:7px 12px}.chip.active{background:#113b50;border-color:#113b50}
+.empty{border-radius:16px;background:white;border:1px dashed #c7d9df;margin-top:12px}
+.empty .ill{width:96px;height:96px;filter:hue-rotate(-30deg)}
+.accounts{padding-bottom:calc(165px + env(safe-area-inset-bottom))}
+.nav .on{font-weight:700}
+#khata-form>.field:first-child>label{font-size:14px;margin-bottom:12px}
+.loan-fields{display:flex;flex-direction:column;gap:16px;min-width:0}
+.type-card{min-height:68px;border-radius:13px}
+.type-card .tc-ic{background:#edf4f7;color:#325571}
+.type-card.sel{box-shadow:0 0 0 2px #00766c10}
+#inst-hint,#kandhi-hint,.fc-period{background:#edf9f6!important;border:1px solid #c7e6df;color:#14594e!important;border-radius:12px}
+#inst-hint .kv,#kandhi-hint .kv{color:#174339}
+#kandhi-hint{padding:14px}
+.emi-row{grid-template-columns:24px minmax(0,1fr)}
+.emi-row input[type=checkbox],.bulk-choice input[type=checkbox]{margin-left:0;width:21px;height:21px}
+.bulk .emi-list{max-height:50dvh;overscroll-behavior:contain}
+.bulk .emi-sum{background:#e0f3ee;border-color:#c8e5de;color:#06584f}
+#fc-form>section,#range-form>section{min-width:0}
+.range-identity small{display:block;color:var(--muted);font-size:13px}
+.fc-summary h3{letter-spacing:-.3px}
+#range-lines{max-height:45vh}
+.calc-empty{border-radius:16px;border:1px dashed #b3cfd3;display:grid;justify-items:center;background:linear-gradient(140deg,#e5f4f1,#edf4f8);padding:32px;color:#075f5d;text-align:center;margin-top:12px}
+.calc-empty h2{font-size:19px;margin:12px 0 4px}.calc-empty p{max-width:300px;color:#536e7a;margin:0;font-size:14px}
+.reports .card:has(.tbl),.calc-results .card:has(.tbl){overflow:auto!important}
+.tbl th,.tbl td{padding:12px}
+.reports .tbl{min-width:465px}.reports .tbl tr:nth-child(even){background:#f8fbfc}
+.rep-pair .bars{height:180px}.rep-pair .bar i{max-width:26px}
+.rep-pair .bar .bw{justify-content:center}
+.reports>.grid2 .stat:first-child{background:#e3f6f1;border-color:#b9dfd5}
+.settings .card-title{display:flex;align-items:center;gap:9px;font-size:16px;margin-bottom:16px}
+.settings .card-title:before{content:"";width:4px;height:16px;border-radius:8px;background:var(--blue)}
+.settings .card{margin:0!important}
+.settings{display:grid;align-content:start;gap:14px}
+.settings .page-head{margin-bottom:0}
+#settings-form+.card{margin-top:0}
+.lock{background:var(--ocean);color:white}.lock .key{color:var(--ink)}.lock .pin i.f{background:#4ddbc2}
+.lock .muted{color:#c9e6ed}
+.toast{width:max-content;max-width:calc(100% - 30px)}
+.dhead{margin-bottom:16px}.dhead small{font-size:10px}
+.board .dfilters{margin:0}.dtools{margin:10px 0 15px}
+.dhero .dshare{display:flex;align-items:center;gap:17px;min-width:0}
+.portfolio-ring{width:106px;flex:none}
+.dshare>div{flex:1;min-width:0}.dshare .dtrack{display:none}
+.dlegend{margin-top:8px;gap:4px 12px}
+.dlegend button{min-height:27px;font-size:12px}
+.board h2{margin:23px 0 11px;font-size:17px}
+.dmetric{padding:16px;gap:6px}
+.dmetric span{font-size:13px;font-weight:600}
+.dmetric b{line-height:1.24;letter-spacing:-.65px}
+.dmetric small{line-height:1.4}
+.dmetric[data-nav$="/late"]{background:#fff7ef;border-color:#f3dbc4}
+.dmetric[data-nav$="/dueOn"]{background:#ecf6fc;border-color:#cce4f2;color:#135880}
+.board .paired .dgrid,.board .dother .dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.drow strong{max-width:45%;overflow-wrap:anywhere;white-space:normal;text-align:right;word-break:break-word}
+.drow strong svg{flex-shrink:0}
+.drow{gap:7px}.drow b{font-size:15px}.drow em{font-style:normal;background:#edf5f7;border-radius:6px;padding:3px 6px;display:inline-block}
+.board .dother{margin:14px 0}
+@media(hover:hover){
+.btn.primary:hover,.dhead button:hover,.fab:hover,.range-open:hover{background:#005750;box-shadow:0 4px 11px #14324b20}
+.action:hover,.sheet-item:hover,.list .row:hover,.icon-btn:hover,.btn.soft:hover,.chip:not(.active):hover{background:#edf8f6;color:var(--blue)}
+.board .dmetric:hover{border-color:#5aab9f;box-shadow:0 5px 14px #0f514a0d;transform:translateY(-1px)}
+.dmetric,.btn,.action{transition:background .16s,transform .16s,border-color .16s}
+}
+@media(min-width:740px){
+.settings,.pen-cards,.paired,.rep-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.settings .page-head{grid-column:1/-1}
+.reports>.grid2{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ledger-tools{grid-template-columns:minmax(155px,1fr) minmax(125px,155px) auto}
+.ledger-tools .toolbar{grid-column:auto}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center;column-gap:25px}
+.hero-top{grid-column:1;align-self:end}
+.hero-net{grid-column:1;margin:0;align-self:start}
+.hero-split{grid-column:2;grid-row:1/3}.hero-split>div{padding:16px}
+.hero-split>div>b{font-size:21px}
+.detail-stats.recovery{grid-template-columns:repeat(4,minmax(0,1fr))}
+.detail-stats div{padding:11px 14px}
+.action,.actions .fc-btn{flex-direction:row;justify-content:center;font-size:14px;gap:10px}
+.report-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:17px}
+.dfilters{width:40%;gap:8px}.dtools{flex:1;margin:0}.dtools span{margin-left:auto;margin-right:8px}
+#d-dates{order:3;width:100%;margin-top:0}
+.dother .dgrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.calculator,.posting{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-content:start;align-items:start}
+.posting{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.calculator .page-head,.posting .page-head{grid-column:1/-1;margin-bottom:0}
+.calc-results>.card:first-child,.calc-empty,#calc-form,.posting #txn-form{margin-top:0!important}
+.post-due{margin-top:12px}
+#khata-form{display:grid;grid-template-columns:minmax(250px,.82fr) minmax(0,1.6fr);align-items:start;gap:20px}
+#khata-form>.field:first-child{position:sticky;top:84px}
+#range-form,#fc-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:18px}
+#range-form>section:last-child,#fc-form>section:last-child{position:sticky;top:70px}
+#mixed-box>.card{display:grid;grid-template-columns:1fr}
+.bulk .emi-list{max-height:54dvh}
+.emi-row{align-items:center;margin:0 0 7px;padding:11px 16px;gap:12px}
+.emi-row>div{display:grid;grid-template-columns:minmax(78px,.65fr) minmax(110px,.9fr) minmax(142px,1.15fr) minmax(140px,1.4fr);grid-template-rows:auto auto;gap:3px 14px;align-items:center;min-width:0}
+.emi-row .kv{grid-row:1/3;display:block;margin:0}
+.emi-row .kv b{display:block;text-align:left}.emi-row .kv b+b{color:var(--blue)}
+.emi-row .mini-label{grid-row:1;margin:0!important}.emi-row .due-box,.emi-row input[data-paid],.emi-row select{grid-row:2;font-size:14px;padding-inline:8px;width:100%;min-height:44px}
+.emi-row .due-box{display:flex;align-items:center}
+.overlay{align-items:center;padding:20px}.sheet{border-radius:21px;padding:18px 22px;box-shadow:0 32px 60px #11263833}.sheet .grab{display:none}
+.sheet-item{border-radius:10px;padding:10px}
+.account-form,.calculator,.posting,.bulk,.range-page,.pen.fc,.settings{max-width:1190px}
+.pen:not(.fc){max-width:1050px}.reminders,.advance,#pen-form{max-width:740px;margin-inline:auto}
+}
+@media(min-width:900px){
+:root{--rail:184px}
+.app:has(.nav){padding-left:var(--rail)}
+.app .nav{inset:0 auto 0 0;transform:none;flex-direction:column;width:var(--rail);border:0;padding:18px 12px 20px;gap:6px;background:radial-gradient(ellipse 100% 55% at 50% 110%,#0a5060,transparent),#0b293f;color:white;overflow:auto;backdrop-filter:none}
+.rail-top,.rail-label,.rail-tail,.app-date,.business{display:block}
+.rail-top{padding:3px 7px 20px}
+.rail-label{padding:14px 14px 6px;font-size:10px;font-weight:650;text-transform:uppercase;letter-spacing:1.5px;color:#89afbf}
+.rail-top .brand-name{color:white}.rail-top .brand-name b{color:#74e4ca}
+.rail-top .mark{background:#10877d}
+.nav button{flex:none;flex-direction:row;align-items:center;gap:12px;color:#bed2df;font-size:14px;font-weight:540;padding:13px;min-height:48px;text-align:left;border-radius:11px}
+.nav button:hover{background:#ffffff10;color:white}
+.nav button.on{background:#145059;color:#f2fffa;box-shadow:inset 3px 0 #54dfbc;font-weight:650}
+.nav button.on .nav-ic{background:transparent;color:#6ff2d0}
+.nav .nav-ic{width:23px;height:23px}
+.rail-tail{margin-top:auto;border-top:1px solid #ffffff20;padding:16px 1px 0}
+.rail-tail button{width:100%;font-size:13px}.rail-tail button:first-child{background:#047a70;color:white;justify-content:center;margin-bottom:7px}
+.rail-tail small{display:block;text-align:center;font-size:11px;color:#a5c7ce}
+.topbar .brand,.fab,.top-actions>.icon-btn[data-action="toggle-search"]{display:none}
+.app .topbar{min-height:68px}.business{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.app-date{font-size:13px;color:var(--muted);border-left:1px solid var(--line);margin-left:8px;padding-left:15px;white-space:nowrap}
+.desktop-search{display:flex;align-items:center;gap:10px;margin-right:8px;border:1px solid var(--line);background:#f7fafb;border-radius:11px;min-height:40px;padding:7px 11px;color:#587084;font-size:13px;width:clamp(170px,18vw,285px)}
+.desktop-search kbd{background:white;border:1px solid var(--line);padding:0 6px;border-radius:5px;margin-left:auto}
+main,.app .board{padding:25px clamp(18px,2.5vw,42px) 50px}
+.accounts{padding-bottom:48px}
+.new-k{display:flex;margin-left:auto}
+.customer-grid{display:grid;grid-template-columns:minmax(295px,.9fr) minmax(0,1.3fr);gap:18px}
+.customer-grid>aside:empty{display:none}.customer-grid>aside:empty+.movements{grid-column:1/-1}
+.account-detail>.btn-row{max-width:445px}
+.ledger-head,.list .row{display:grid;grid-template-columns:42px minmax(150px,1fr) minmax(96px,.6fr) minmax(115px,.7fr) minmax(150px,.8fr);gap:11px;padding:14px 18px}
+.ledger-head{background:#e7eff3;color:#526d80;font-size:12px;font-weight:650}
+.ledger-head span:first-child{grid-column:1/3}.ledger-head span:last-child{text-align:right;padding-right:34px}
+.row-phone,.row-next{display:block;color:var(--ink-2);font-size:13px}
+.row-next.late{color:#ab4625}
+.row-right{max-width:none;justify-content:flex-end}
+.row-name{flex-wrap:wrap}.list .row .tag{font-size:10px}
+.nav .rail-top .brand{display:flex}
+#pen-form .card{padding:26px}
+}
+@media(min-width:1120px){
+:root{--rail:212px}
+.app .nav{padding-inline:16px}.rail-top{padding-left:12px}
+.ledger-tools .sort-name{display:block;text-transform:capitalize}
+.ledger-tools .toolbar>.icon-btn{width:auto;gap:7px;padding:9px 10px;border-radius:11px;display:flex;font-size:13px;color:#39536a}
+.detail-stats.recovery:has(>div:nth-child(10)){grid-template-columns:repeat(5,minmax(0,1fr))}
+.detail-hero{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2.8fr);gap:0 22px;align-items:center}
+.detail-hero .who{align-self:end}.detail-hero .amt{align-self:start}
+.detail-stats{grid-column:2;grid-row:1/4;margin:0}
+.detail-stats.recovery div{padding:12px}.detail-stats.recovery span{font-size:12px}
+.detail-stats.recovery b{font-size:17px}
+.loan-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.loan-fields>*{grid-column:1/-1}
+.loan-fields>.field:nth-child(2),.loan-fields>.field:nth-child(3){grid-column:auto}
+.loan-fields .terms-installment:has([name="instAmount"]){display:grid!important;grid-template-columns:1fr 1fr;gap:13px}
+.loan-fields .terms-installment:has([name="instAmount"])>.field{margin-top:0!important}
+#khata-form:not([data-type="installment"]):not([data-type="kandhi"]) .terms-installment{display:none!important}
+.settings{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pen-cards{grid-template-columns:repeat(auto-fit,minmax(305px,1fr))}
+.board .portfolio-ring{width:118px}
+}
+@media(min-width:1430px){:root{--rail:234px}.app .nav{padding-inline:20px}.nav button{font-size:15px}.dmetric{padding:20px}.detail-stats.recovery b{font-size:19px}}
+@media(min-width:740px) and (max-width:1010px){
+.board .dmetric{padding:13px}.dgrid{gap:9px}.board .dhero{gap:15px}.portfolio-ring{width:80px}.dlegend{gap:2px 10px}
+.dtools span{font-size:11px}.dtools button{padding:7px 9px}
+.ledger-tools{gap:6px}.chip{padding-inline:9px}.chips{gap:4px}
+.action,.actions .fc-btn{font-size:12px;gap:6px}
+}
+@media(max-width:739px){
+main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
+.app .topbar{min-height:59px;padding:7px 10px 7px 14px}
+.nav,.app .nav{padding-inline:max(3px,env(safe-area-inset-left));padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+.nav button{font-size:clamp(10px,2.7vw,12px);padding-inline:1px}
+.app input.input,.app textarea.input,.app select.input,.app .searchbar input,.board select,.board input{font-size:16px;min-height:46px}
+.app .searchbar input{width:0}.ledger-tools{gap:9px}
+#ledger-type{font-size:14px}
+.app .ledger-tools .chip{font-size:clamp(11px,3.05vw,13px);padding-inline:clamp(7px,2.45vw,14px);min-height:41px}
+.ledger-tools .toolbar,.chips{gap:5px}.toolbar>.icon-btn{width:36px}
+.count-label{margin-left:auto}
+.page-head{margin-bottom:12px}.page-head .icon-btn{margin-left:-7px}
+.ledger-head,.sort-name{display:none}
+.row-name{align-items:start;flex-direction:column;gap:2px}.row-name .tag{font-size:9px;line-height:1.3}
+.row-name .t{font-size:15px}.row .row-sub{font-size:11px}
+.list .row{gap:9px;padding:12px 5px 12px 10px}
+.list .avatar{width:36px;height:36px;flex-basis:36px}
+.row-right .icon-btn{width:30px}
+.app .hero,.detail-hero,.dhero{padding:16px}
+.hero-net{margin:2px 0 14px;font-size:29px}.hero-top{font-size:11px}
+.hero-split>div{padding:10px}.hero-split span{font-size:10px}
+.dhead{gap:7px;margin-bottom:12px}.board .dhead button{padding:8px 11px;font-size:12px}
+.dhead h1{font-size:clamp(19px,5.2vw,25px)}
+.board .dfilters select{max-width:none;font-size:14px}
+.board .dtools button{min-height:39px;font-size:12px}
+#d-dates{flex-wrap:wrap}#d-dates label{flex:1 1 110px}
+#d-dates input{padding:7px 4px;font-size:14px}
+.dhero .dshare{border-top:1px solid #ffffff32;padding-top:10px;gap:12px}.portfolio-ring{width:74px}
+.dlegend{gap:2px 10px;margin-top:5px}.dlegend button{font-size:11px;min-height:29px}
+.dhero .dshare small{font-size:10px}.dhero>div>button{font-size:29px}
+.board h2{margin:19px 0 10px;font-size:16px}
+.board h2 small{font-size:11px}.dmetric{padding:12px;gap:5px;border-radius:13px}.dmetric span{font-size:12px}.dmetric b{font-size:clamp(16px,4.65vw,21px)}
+.dmetric span svg{flex:none}.dmetric small{font-size:11px}
+.detail-stats.recovery{gap:7px}.detail-stats.recovery div{padding:10px}.detail-stats.recovery span{font-size:11px}
+.detail-hero .cap{margin-top:17px!important;font-size:11px}
+.actions{gap:6px}.action,.actions .fc-btn{font-size:clamp(10px,2.65vw,12px);padding:10px 2px;text-align:center}
+.collection-actions .btn{font-size:13px}
+.txn{gap:7px}.txn .ta{font-size:13px}
+.bulk .emi-list{max-height:48dvh}
+.charge,.type-card,.loan-fields{min-width:0}
+.post-due{margin-top:12px}
+.post-due .kv{font-size:13px;padding:3px 0}
+#range-form .range-dates input{font-size:14px}
+.rep-pair .bars{height:130px}.settings{gap:12px}
+.sheet{max-width:100%}
+}
+@media(max-width:370px){
+.dtools{flex-wrap:wrap}.dtools span{font-size:10px}
+.dhead small{font-size:9px}.dhead button{max-width:108px}
+.portfolio-ring{width:56px}.dlegend button{font-size:10px}
+.app .input,.app select.input{padding-inline:7px}
+.actions .action{font-size:9.5px}.detail-stats.recovery div{padding:8px}
+.app .hero-split b{font-size:14px}.app .hero-split>div{padding:7px}
+#khata-form .loan-fields{padding:12px}.field label,.pen label{font-size:12px}
+#ledger-type{font-size:13px}
+.ledger-tools{grid-template-columns:minmax(0,1fr) 101px}
+.chips{gap:3px}.ledger-tools .toolbar>.icon-btn{width:30px}.app .ledger-tools .chip{padding-inline:6px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+}
+
+@media screen{
+[hidden]{display:none!important}
+.bars .bar .bw i{min-height:0}
+.rail-tail button{flex-shrink:0}
+.range-summary>div>div,.pen .range-identity>div,.detail-hero .who>div,.nav .brand,.dtotal strong{min-width:0;overflow-wrap:anywhere}
+.app .topbar{padding-top:calc(8px + env(safe-area-inset-top))}
+#ledger-results,#drill-results{min-width:0}
+.dhero .dopen,.dlegend button,.dproduct button{cursor:pointer}
+#khata-form .loan-fields .field:has(>input[readonly]){opacity:1}
+@media(min-width:900px){.app .nav{padding-bottom:24px}.rail-tail button:hover{color:#fff;background:#08675f}}
+@media(max-height:670px){#range-form>section:last-child,#fc-form>section:last-child,#khata-form>.field:first-child{position:static}}
+@media(max-width:739px){.dhead>div:first-child{flex:1}.btn-row .btn{padding-inline:9px}.pen .kv{flex-wrap:wrap}.txn .tm{min-width:0}.hero-split>div{max-width:50%}}
+}
 </style>
 </head>
 <body>
@@ -498,14 +812,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 <div id="print-root"></div>
 <script>
 /* ============================================================
-   ByajKhata clone - single file web app
+   ByajKhata - single file web app
    Data stays on the device (localStorage). No account, no server.
    ============================================================ */
 (function () {
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '1.6.0';
+  var VERSION = '2.0.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1082,7 +1396,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     for(const [n,r] of paidBy)if(n<=matured)dueNow-=r.sum;
     const unpaidToday=matured>0&&due(matured)===today?scheduled(matured)-(paidBy.get(matured)?.sum||0):0;
     if(closedAt(k,today))return {overdue:0,total,paid:paid/100,remaining:0,paidCount,count,first:count+1,nextDue:'',every,amount,row,dueNow:0,paidBy};
-    return {paidBy,overdue:(dueNow-unpaidToday)/100,total,paid:paid/100,remaining:(cents(total)-paid)/100,paidCount,count,first,
+    return {paidBy,matured,overdue:(dueNow-unpaidToday)/100,total,paid:paid/100,remaining:(cents(total)-paid)/100,paidCount,count,first,
       nextDue:first<=count?due(first):'',every,amount,row,dueNow:dueNow/100};
   }
   function blankPlan() { return { amount: 0, count: 0, every: 'month' }; }
@@ -1201,9 +1515,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     out.textContent = money(round2(sum));
   }
 
-  function pendingEmis(k){
+  function pendingEmis(k,limit=100){
     const info=installmentInfo(k), rows=[];
-    for(let n=info.first;n<=info.count && rows.length<100;n++){
+    for(let n=info.first;n<=info.count && rows.length<limit;n++){
       const e=info.row(n);
       if(e.amt>0)rows.push(e);
     }
@@ -1289,7 +1603,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if(src==='instRate')f.dataset.driver='rate';
     if(src==='instCash')f.dataset.driver='cash';
     if(src==='interestWhen'){
-      if(first && f._upfront){rate.value=f._upfront[0];cash.value=f._upfront[1];}
+      if(first && f._upfront){rate.value=f._upfront[0];cash.value=f._upfront[1];f.dataset.driver=f._upfront[2]||'rate';}
       else if(first){f.dataset.driver='cash';}
     }
 
@@ -1312,9 +1626,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       i=round2(p*(+rate.value)*u/100);
       cash.value=p&&u&&rate.value!==''?i:'';
     }
-    if(first)f._upfront=[rate.value,cash.value];
+    if(first)f._upfront=[rate.value,cash.value,f.dataset.driver];
     let net=first?round2(p-i):p, finalEmi=round2(amt-round2(emi*(n-1)));
-    let err=!Number.isFinite(u)||u<=0||!Number.isFinite(+rate.value)||+rate.value<0||(first&&i<0)?'Check the interest and charge periods.':
+    let err=[p,emi].some(v=>round2(v)!==v)?'Use amounts with up to two decimal places.':!Number.isFinite(u)||u<=0||!Number.isFinite(+rate.value)||+rate.value<0||(first&&i<0)?'Check the interest and charge periods.':
       n*(PERIOD_DAYS[every]||30)>3652059?'Check loan duration.':!(p>0&&n>0&&Number.isInteger(n)&&emi>0&&u>0)?'Enter loan amount, EMI, installment count and interest period.':
       !Number.isSafeInteger(Math.round(sum*100))||!Number.isSafeInteger(Math.round(p*100))||!Number.isFinite(i)?'Check the amounts.':
       first&&net<=0?'Upfront interest must be less than the loan.':
@@ -1342,11 +1656,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
 
   /* ---------- shell ---------- */
+  function wordmark(){
+    return '<a class="brand" href="#/dashboard"><span class="mark">'+logo(23)+'</span><span class="brand-name">Byaj<b>Khata</b></span></a>';
+  }
   function topbar() {
     var due = dueReminderCount();
     return '<header class="topbar">' +
-      '<a class="brand" href="#/">' + logo(24) + '<span class="brand-name"><b>byaj</b>Khata</span></a>' +
-      '<div class="top-actions">' +
+      wordmark()+'<div class="business">'+esc(db.settings.business||'ByajKhata')+'</div><time class="app-date">'+fmtDate(todayISO())+'</time>'+
+      '<div class="top-actions"><button class="desktop-search" data-action="toggle-search">'+icon('search',17)+' Find a khata <kbd>/</kbd></button>' +
       '<button class="icon-btn" data-action="toggle-search" aria-label="' + esc(t('search')) + '">' + icon('search') + '</button>' +
       '<button class="icon-btn" data-nav="#/reminders" aria-label="' + esc(t('reminder')) + '">' + icon('bell') + (due ? '<span class="dot">' + due + '</span>' : '') + '</button>' +
       '<button class="icon-btn" data-nav="#/settings" aria-label="' + esc(t('settings')) + '">' + icon('more') + '</button>' +
@@ -1361,10 +1678,10 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       { key: 'calc', label: t('calculator'), ic: 'calc', href: '#/calculator' },
       { key: 'settings', label: t('settings'), ic: 'gear', href: '#/settings' }
     ];
-    return '<nav class="nav">' + items.map(function (i) {
-      return '<button class="' + (active === i.key ? 'on' : '') + '" data-nav="' + i.href + '">' +
+    return '<nav class="nav" aria-label="Main"><div class="rail-top">'+wordmark()+'</div><small class="rail-label">Workspace</small>' + items.map(function (i) {
+      return '<button '+(active===i.key?'aria-current="page" ':'')+'class="' + (active === i.key ? 'on' : '') + '" data-nav="' + i.href + '">' +
         '<span class="nav-ic">' + icon(i.ic, 21) + '</span>' + esc(i.label) + '</button>';
-    }).join('') + '</nav>';
+    }).join('') + '<div class="rail-tail"><button data-nav="#/add">'+icon('plus',18)+' Add Khata</button><button data-action="backup">'+icon('download',17)+' Save backup</button><small>Stored in this browser</small></div></nav>';
   }
 
   function fab() {
@@ -1384,30 +1701,41 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
   function rowHTML(k, s) {
     var st = statusOf(s);
+    const next=canCharge(k)&&!k.closure?installmentInfo(k).nextDue:'';
     var last=k.closure?{...k.closure,dir:'got'}:(k.txns||[]).reduce((prev,x)=>!prev||x.date>=prev.date?x:prev,null);
+    for(const p of k.penalties||[])for(const x of p.receipts)if(!last||x.date>=last.date&&!k.closure)last={...x,dir:'got',isPenalty:true};
     var sub = last
       ? (last.dir === 'got' ? t('you_got') : t('you_gave')) + ' ' + money(last.amount) + ' \u00B7 ' + fmtShort(last.date)
       : t('no_txn');
+    if(last?.isPenalty)sub='Penalty · '+sub;
+    if(k.closure)sub='Foreclosed · '+fmtShort(k.closure.date);
     var amtClass = st === 'get' ? 'green' : st === 'give' ? 'red' : 'muted';
     if(db.settings.hide)sub=last?fmtShort(last.date):t('no_txn');
     var amtText = review(k)?'Review loan':db.settings.hide?'••••':st === 'settled' ? t('settled_tab') : money(Math.abs(s.net));
-    return '<div class="row" data-open="' + k.id + '">' +
+    return '<div class="row" tabindex="0" role="link" data-open="' + k.id + '">' +
       avatar(k.name) +
       '<div class="row-main"><div class="row-name"><span class="t name-cut">' + esc(k.name) + '</span>' +
       '<span class="tag ' + k.type + '">' + esc(typeShort(k.type)) + '</span></div>' +
       '<div class="row-sub">' + esc(sub) + '</div></div>' +
+      '<span class="row-phone">'+esc(k.phone||'—')+'</span><span class="row-next '+(next&&next<todayISO()?'late':'')+'">'+(next?fmtDate(next):k.closure?'Foreclosed':'—')+'</span>'+
       '<div class="row-right"><div class="row-amt ' + amtClass + '">' + amtText +
       '<small>' + (last ? fmtDate(last.date) : '') + '</small></div>' +
       '<button class="icon-btn" data-sheet="' + k.id + '" aria-label="' + esc(t('options')) + '">' + icon('more', 18) + '</button></div>' +
       '</div>';
   }
 
+  let ledgerCache;
   function homeView() {
-    var memo = Object.create(null);
-    var tt = totals(undefined,memo);
+    const day=todayISO();
+    if(!ledgerCache||ledgerCache.day!==day||ledgerCache.raw!==stored||ledgerCache.book!==db||ledgerCache.list!==db.khatas||ledgerCache.count!==db.khatas.length){
+      const memo=Object.create(null);
+      ledgerCache={day,raw:stored,book:db,list:db.khatas,count:db.khatas.length,memo,tt:totals(day,memo)};
+    }
+    const {memo,tt}=ledgerCache;
     var q = state.query.trim().toLowerCase();
     function sumOf(k) { return memo[k.id] || (memo[k.id] = withPenalty(k)); }
     var list = db.khatas.filter(function (k) {
+      if(state.product&&state.product!==k.type)return false;
       if(q && !q.split(/\s+/).every(token=>(k.name+' '+(k.phone||'')).toLowerCase().includes(token)))return false;
       var st = statusOf(sumOf(k));
       if (state.filter === 'get') return st === 'get';
@@ -1436,11 +1764,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       body = '<div class="empty"><h3>' + esc(q ? t('search_empty') : t('no_khata')) + '</h3></div>';
     } else {
       const limit=state.listLimit||60;
-      body = '<div class="list">' + list.slice(0,limit).map(function (k) { return rowHTML(k, sumOf(k)); }).join('') + '</div>'+
+      body = '<div class="list"><div class="ledger-head"><span>Customer &amp; activity</span><span>Phone</span><span>Next unpaid EMI</span><span>Balance</span></div>' + list.slice(0,limit).map(function (k) { return rowHTML(k, sumOf(k)); }).join('') + '</div>'+
         (list.length>limit?'<button class="btn block soft" data-action="more-accounts">Show more ('+limit+' of '+list.length+')</button>':'');
     }
 
-    return topbar() + '<main>' +
+    return topbar() + '<main class="accounts"><div class="page-head"><h1>'+esc(t('khatas'))+'</h1><span class="count-label">'+list.length+' / '+db.khatas.length+'</span><button class="btn primary new-k" data-nav="#/add">'+icon('plus',18)+esc(t('add_khata'))+'</button></div>' +
       '<section class="hero">' +
       '<div class="hero-top"><span>' + esc(t('net_balance')) + '</span>' +
       '<button data-action="toggle-hide" aria-label="hide amounts">' + icon(db.settings.hide ? 'eyeoff' : 'eye', 19) + '</button></div>' +
@@ -1449,14 +1777,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div><span><b class="up">\u2191</b> ' + esc(t('youll_get')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022\u2022' : money(tt.get)) + '</b></div>' +
       '<div><span><b class="down">\u2193</b> ' + esc(t('youll_give')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022\u2022' : money(tt.give)) + '</b></div>' +
       '</div></section>' +
-      (state.showSearch ? '<div class="searchbar">' + icon('search', 18) +
-        '<input id="q" placeholder="' + esc(t('search')) + '" value="' + esc(state.query) + '" autocomplete="off" />' +
-        '<button class="icon-btn" data-action="toggle-search">' + icon('close', 18) + '</button></div>' : '') +
+      '<div class="ledger-tools"><div class="searchbar">' + icon('search', 18) +
+        '<input id="q" aria-label="Search by name or phone" placeholder="' + esc(t('search')) + '" value="' + esc(state.query) + '" autocomplete="off" />' +
+        '<button type="button" class="icon-btn" aria-label="Clear search" data-action="clear-query" '+(q?'':'hidden')+'>'+icon('close',18)+'</button>'+'</div>'+
+      '<select class="input" id="ledger-type" aria-label="Filter by khata type"><option value="">All types</option>'+Object.entries(products).map(([id,name])=>'<option value="'+id+'" '+(state.product===id?'selected':'')+'>'+name+'</option>').join('')+'</select>'+
       '<div class="toolbar"><div class="chips">' + chips.map(function (c) {
         return '<button class="chip ' + (state.filter === c.k ? 'active' : '') + '" data-filter="' + c.k + '">' + esc(c.l) + '</button>';
       }).join('') + '</div>' +
-      '<button class="icon-btn" data-action="cycle-sort" aria-label="sort" title="' + esc(t('options')) + '">' + icon('chart', 19) + '</button></div>' +
-      body +
+      '<button class="icon-btn" data-action="cycle-sort" aria-label="sort" title="' + esc(t('options')) + '">' + icon('chart', 19) + '<span class="sort-name">'+esc(state.sort)+'</span></button></div></div>' +
+      '<div id="ledger-results">'+body+'</div>'+
       '</main>' + fab() + navBar('home');
   }
 
@@ -1556,7 +1885,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var callBtn = phone ? '<a class="action" href="tel:' + esc(phone) + '"><span class="ai">' + icon('phone', 17) + '</span>' + esc(t('phone')) + '</a>' : '';
     var waPhone = phone.length === 10 ? '91' + phone : phone;
 
-    return topbar() + '<main>' +
+    return topbar() + '<main class="account-detail">' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/">' + icon('back') + '</button>' +
       '<h1 class="name-cut" style="max-width:210px">' + esc(k.name) + '</h1>' +
       '<span class="spacer"></span><button class="icon-btn" data-sheet="' + k.id + '">' + icon('more') + '</button></div>' +
@@ -1583,13 +1912,13 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
       (canEmi ? collectionButtons(k) : '') +
 
-      (callBtn ? '<div class="card" style="margin-top:12px;padding:10px 12px;display:flex;align-items:center;gap:10px">' +
+      '<div class="customer-grid"><aside>'+ (callBtn ? '<div class="card" style="margin-top:12px;padding:10px 12px;display:flex;align-items:center;gap:10px">' +
         icon('phone', 17) + '<span class="small">' + esc(k.phone) + '</span>' +
         '<span class="spacer"></span><a class="link small" href="tel:' + esc(phone) + '">' + esc(t('call')) + '</a></div>' : '') +
 
       (k.closure?'':instCard) + remCard +
 
-      '<div class="h2">' + esc(t('transactions')) + '</div>' +
+      '</aside><div class="movements"><div class="h2">' + esc(t('transactions')) + '</div>' +
       '<div class="card" style="padding:4px 14px">' +
       (txns.length ? txns.map(function (x) { return txnHTML(k,x,breakdown.get(x)); }).join('') :
         '<p class="small muted" style="padding:14px 2px">' + esc(t('no_txn')) + '</p>') +
@@ -1597,7 +1926,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
 
       (!k.planVersion && s.earned > 0 ? breakdownHTML(k, s) : '') +
 
-      '<div class="btn-row" style="margin-top:16px">' +
+      '</div></div><div class="btn-row" style="margin-top:16px">' +
       (k.closure?'':'<button class="btn soft" data-nav="#/edit/' + k.id + '">' + icon('edit', 16) + esc(t('edit')) + '</button>') +
       '<button class="btn danger" data-action="delete-khata" data-k="' + k.id + '">' + icon('trash', 16) + esc(t('delete')) + '</button>' +
       '</div>' +
@@ -1608,6 +1937,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   /* ---------- khata form ---------- */
   function syncPlanFields(form){
     const isK=form.dataset.type==='kandhi';
+    if(form.querySelectorAll){
+      $$('.terms-installment input,.terms-installment select',form).forEach(el=>el.disabled=!scheduledType(form.dataset.type));
+      $$('.terms-interest input,.terms-interest select',form).forEach(el=>el.disabled=!['simple','compound'].includes(form.dataset.type));
+      $$('.terms-compound select',form).forEach(el=>el.disabled=form.dataset.type!=='compound');
+    }
     $$('.ordinary-only input,.ordinary-only select',form).forEach(el=>el.disabled=form.dataset.type!=='installment');
     $$('.kandhi-only input,.kandhi-only select',form).forEach(el=>el.disabled=!isK);
   }
@@ -1631,7 +1965,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var showCompound = d.type === 'compound';
     var showInst = scheduledType(d.type);
 
-    return topbar() + '<main>' +
+    return topbar() + '<main class="account-form">' +
       '<div class="page-head"><button class="icon-btn" data-nav="' + (edit ? '#/khata/' + k.id : '#/') + '">' + icon('back') + '</button>' +
       '<h1>' + esc(edit ? t('edit') : t('add_khata')) + '</h1></div>' +
       '<form class="form" id="khata-form" data-id="' + (edit ? k.id : '') + '" data-type="' + esc(d.type) + '">' +
@@ -1643,7 +1977,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           '<span class="radio"></span></button>';
       }).join('') + '</div></div>' +
 
-      '<div class="field terms-installment ordinary-only" style="display:' + (showInst ? 'block' : 'none') + '">' +
+      '<section class="loan-fields"><div class="field terms-installment ordinary-only" style="display:' + (showInst ? 'block' : 'none') + '">' +
       '<label>' + esc(t('loan_direction')) + '</label>' +
       '<div class="seg" id="loan-seg">' +
       '<button type="button" class="' + ((d.loanDir || 'gave') === 'gave' ? 'on gave' : '') + '" data-loan="gave">' + esc(t('loan_given')) + '</button>' +
@@ -1716,7 +2050,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<textarea class="input" name="note" maxlength="200" rows="2">' + esc(d.note) + '</textarea></div>' +
 
       '<button class="btn primary block" type="submit" style="margin-top:4px">' + icon('check', 18) + esc(edit ? t('save') : t('add_khata')) + '</button>' +
-      '</form></main>' + navBar('home');
+      '</section></form></main>' + navBar('home');
   }
 
   /* ---------- transaction form ---------- */
@@ -1732,14 +2066,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var s = computeKhata(k);
     var settling=k.planVersion && location.hash==='#/tx/'+k.id+'/settle';
     var prefill=settling?installmentInfo(k).remaining:scheduledType(k.type)?(pendingEmis(k)[0]||{}).amt||'':'';
-    return topbar() + '<main>' +
+    return topbar() + '<main class="posting">' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
       '<h1>' + esc(settling?'Full balance payment':t('add_transaction')) + '</h1></div>' +
-      '<div class="card" style="display:flex;align-items:center;gap:12px">' + avatar(k.name) +
+      '<aside class="post-info"><div class="card" style="display:flex;align-items:center;gap:12px">' + avatar(k.name) +
       '<div><div style="font-weight:650">' + esc(k.name) + '</div>' +
       '<div class="small ' + (s.net >= 0 ? 'green' : 'red') + '">' + esc(s.net >= 0 ? t('youll_get') : t('youll_give')) + ' ' + money(Math.abs(s.net)) + '</div></div></div>' +
       (emiAvailable(k) ? collectionButtons(k) : '') +
-      '<form class="form" id="txn-form" data-k="' + k.id + '" style="margin-top:16px">' +
+      (canCharge(k)?'<div class="card post-due">'+closeRow('Principal left',money(s.principal))+closeRow('EMI balance',money(s.net))+closeRow('Unpaid through today',money(installmentInfo(k).dueNow))+closeRow('Due penalty',money(penaltyStats(k).due))+'</div>':'')+'</aside><form class="form" id="txn-form" data-k="' + k.id + '" style="margin-top:16px">' +
       '<input type="hidden" name="dir" value="gave" />' +
       '<div class="seg" id="dir-seg">' +
       '<button type="button" class="on gave" data-dir="gave">' + esc(t('you_gave')) + '</button>' +
@@ -1772,6 +2106,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     const r={from,to,paidDate,items:[],amount:0,skipped:0,partial:0,advance:0,error:'',remaining:info.remaining};
     const bad=error=>({...r,error});
     if(!scheduledType(k.type)||!k.planVersion||!hasEmiPlan(k))return bad('Review the loan plan in Edit first.');
+    if(k.closure)return bad('The loan is already closed.');
     if(!validDate(from)||!validDate(to))return bad('Choose both due dates.');
     if(from>to)return bad('The end date must be on or after the start date.');
     // Find the first scheduled date in the inclusive interval.
@@ -1867,7 +2202,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if(b.earliest>today)return head+'<div class="card"><b>Advance payment on record</b><p>Foreclosure is available from '+fmtDate(b.earliest)+', after the last prepaid installment falls due.</p></div>'+end;
     const box=(label,key,n,limit,step='0.01')=>'<label>'+label+'<input class="input" required type="number" inputmode="decimal" name="'+key+'" step="'+step+'" min="'+(key==='term'?'0.000001':'0')+'" max="'+limit+'" value="'+n+'"></label>';
     const q=closingCalc(k,b,today);
-    return head+'<form id="fc-form" data-k="'+id+'"><div class="card"><b>Loan balance</b>'+
+    return head+'<form id="fc-form" data-k="'+id+'"><section><div class="card"><b>Loan balance</b>'+
       closeRow('Net disbursed',money(k.instDisbursed))+closeRow('EMIs received',money(b.paid))+closeRow('Principal left',money(b.principal))+
       closeRow('Contract interest',money(k.instInterest))+closeRow('Interest already received',money(b.interestPaid))+
       (k.type==='kandhi'?closeRow('File charge already booked',money(k.fileCharge)):'')+
@@ -1878,11 +2213,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       (b.penalty?box('Penalty to collect','penalty',b.penalty,b.penalty)+box('Penalty waiver','penaltyWaived',0,b.penalty):'')+
       '</div><p class="hint">Changing the date or term recalculates interest. Adjust either interest or waiver to update the other.</p>'+
       '<button class="btn soft block" type="button" data-action="fc-reset">Restore automatic amounts</button></div>'+
-      '<div id="fc-total" class="fc-total" aria-live="polite"></div>'+
+      '</section><section><div id="fc-total" class="fc-total" aria-live="polite"></div>'+
       '<div class="card"><label>Payment mode<select class="input" name="mode" required id="pay-mode"><option value="">Choose payment mode</option>'+payOptions('',false)+'</select></label>'+
       mixedBoxHTML()+'<label>Note or payment reference<input class="input" name="note" maxlength="180" placeholder="Optional"></label>'+
       '<p class="hint">Saving records one payment and closes all remaining EMIs. Waivers are excluded from income.</p>'+
-      '<button class="btn primary block" id="fc-save" type="submit">Review & close loan</button></div></form>'+end;
+      '<button class="btn primary block" id="fc-save" type="submit">Review & close loan</button></div></section></form>'+end;
   }
   function refreshClosing(f,src){
     const k=db.khatas.find(x=>x.id===f.dataset.k);if(!canCharge(k)||k.closure)return;
@@ -1940,7 +2275,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
   function withPenalty(k,asOf){
     const s=computeKhata(k,asOf),pen=penaltyStats(k,asOf);
-    return {...s,pen,net:round2(s.net+pen.due)};
+    let lastDate=s.lastDate;
+    for(const p of k.penalties||[])for(const x of p.receipts)if(x.date<=(asOf||todayISO())&&x.date>lastDate)lastDate=x.date;
+    return {...s,lastDate,pen,net:round2(s.net+pen.due)};
   }
   function penValid(n){return Number.isFinite(n)&&n>0&&n<=999999999.99&&round2(n)===n;}
   function checkPenalties(k,check,unique){
@@ -1975,14 +2312,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if(!action){
       return head+'<div class="grid2"><div class="stat"><span>Due penalty</span><b>'+val(t.due)+'</b></div><div class="stat"><span>Penalty recovered</span><b class="green">'+val(t.paid)+'</b></div></div>'+
         nav('add','+ Add penalty','primary block')+'<p class="hint">Only receipts count as income. Penalties do not change EMIs or interest.</p>'+
-        (list.length?list.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date)).map(a=>{
+        '<div class="pen-cards">'+(list.length?list.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date)).map(a=>{
           const v=penaltyStats({penalties:[a]});
           return '<section class="card"><div class="kv"><b>'+fmtDate(a.date)+'</b><strong>'+val(a.amount)+'</strong></div><p>'+esc(a.note||'Late payment')+'</p>'+
             '<div class="kv"><span>Recovered '+val(v.paid)+'</span><b>'+(v.due?'Due '+val(v.due):'Paid in full')+'</b></div>'+
             (v.due?nav('receive/'+a.id,'Receive penalty','primary block'):'')+
             '<div class="grid2">'+nav('edit/'+a.id,'Edit penalty')+nav('remove/'+a.id,'Delete penalty','soft red')+'</div>'+
             a.receipts.slice().sort((x,y)=>x.date.localeCompare(y.date)).map(x=>'<div class="penreceipt"><div class="kv"><b>'+fmtDate(x.date)+'</b><b class="green">+ '+val(x.amount)+'</b></div>'+esc(db.settings.hide?payLabel(x.mode):modeText(x))+' '+esc(x.note)+'<br>'+nav('undo/'+a.id+'/'+x.id,'Reverse receipt','soft red')+'</div>').join('')+'</section>';
-        }).join(''):'<div class="card">No penalties yet. Add a charge when a payment is late.</div>')+end;
+        }).join(''):'<div class="card">No penalties yet. Add a charge when a payment is late.</div>')+'</div>'+end;
     }
     const receive=action==='receive',reverse=p?.receipts.find(x=>x.id===rid);
     const v=penaltyStats({penalties:p?[p]:[]});
@@ -2053,17 +2390,17 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     const first=info.nextDue,last=info.row(info.count).due;
     return head+'<div class="range-identity">'+avatar(k.name)+'<div><b>'+esc(k.name)+'</b><small>'+esc(typeLabel(k.type))+' · '+esc(freqName(k.installments))+'</small></div></div>'+
-      '<form id="range-form" data-k="'+k.id+'"><div class="card"><b>Choose EMI due dates</b>'+
+      '<form id="range-form" data-k="'+k.id+'"><section><div class="card"><b>Choose EMI due dates</b>'+
       '<p class="hint">Both dates are included. Paid EMIs are skipped. Part-paid EMIs include only the balance.</p>'+
       '<div class="range-dates"><label>From<input required type="date" class="input" name="rangeFrom" value="'+first+'"></label>'+
       '<label>Through<input required type="date" class="input" name="rangeTo" value="'+first+'"></label></div>'+
       '<div class="range-quick"><button type="button" data-quick="10">Next 10 unpaid</button><button type="button" data-quick="today">Due through today</button><button type="button" data-quick="all">All unpaid</button></div>'+
       '<p class="hint">Next unpaid '+fmtDate(first)+' · Last scheduled '+fmtDate(last)+'</p></div>'+
       '<div id="range-total" aria-live="polite"></div><details class="card range-lines"><summary id="range-caption">Review installments</summary><div id="range-lines"></div></details>'+
-      '<div class="card range-pay"><div class="field"><label for="range-date">Actual payment date</label><input required id="range-date" type="date" class="input" name="paidDate" value="'+now+'" min="'+k.startDate+'" max="'+now+'"></div>'+
+      '</section><section><div class="card range-pay"><div class="field"><label for="range-date">Actual payment date</label><input required id="range-date" type="date" class="input" name="paidDate" value="'+now+'" min="'+k.startDate+'" max="'+now+'"></div>'+
       '<div class="field"><label for="pay-mode">Payment mode</label><select class="input" required name="mode" id="pay-mode"><option value="" selected disabled>Choose payment mode</option>'+payOptions('',false)+'</select></div>'+
       mixedBoxHTML()+'<div id="range-status" role="status"></div><label for="range-note">Note or reference (optional)</label><input class="input" name="note" maxlength="100" id="range-note" placeholder="Receipt or transfer reference"></div>'+
-      '<button id="range-save" class="btn primary block" type="submit" disabled>'+(borrowed?'Save repayment':'Save collection')+'</button></form></main>'+navBar('home');
+      '<button id="range-save" class="btn primary block" type="submit" disabled>'+(borrowed?'Save repayment':'Save collection')+'</button></section></form></main>'+navBar('home');
   }
   function paymentParts(form,mode,amount){
     if(mode!=='mixed')return {error:PART_KEYS.includes(mode)?'':'Choose a payment mode.'};
@@ -2150,8 +2487,8 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (!k) { location.hash = '#/'; return ''; }
     var inst = k.installments || {};
     var amt = num(inst.amount);
-    var pend = pendingEmis(k);
-    var head = topbar() + '<main>' +
+    var pend = pendingEmis(k,101);
+    var head = topbar() + '<main class="bulk">' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
       '<h1>' + esc(t('emi_bulk')) + '</h1></div>';
     if (!hasEmiPlan(k)) {
@@ -2167,7 +2504,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div style="font-weight:700;font-size:15.5px">' + esc(k.name) + '</div>' +
       '<p class="hint" style="margin-top:7px">' + 'Tick the last EMI collected to select all earlier unpaid EMIs. Adjust each payment date and mode as needed.' + (inst.count-installmentInfo(k).paidCount>100?' Showing the next 100. Use Range EMI for longer periods.':'') + '</p>'+
       '<label class="bulk-choice"><input type="checkbox" id="bulk-single"> Select individual EMIs only</label></div>' +
-      '<div class="emi-list" id="emi-rows">' + pend.slice(0,100).map(function (e) { return emiRowHTML(e, e.amt); }).join('') + '</div>' +
+      '<div class="emi-list" id="emi-rows">' + pend.slice(0,100).map(function (e) { return emiRowHTML(e, e.amt); }).join('') + (pend.length>100?'<button class="btn soft block" data-k="'+k.id+'" data-action="more-emi">Load more EMIs</button>':'')+'</div>' +
       '<button type="button" class="btn soft block sm" style="margin-top:8px" data-action="paid-today">Set selected payment dates to today</button>'+
       '<div class="emi-sum" id="emi-sum"><span>' + esc(t('no_emi_selected')) + '</span></div>' +
       '<button class="btn primary block" style="margin-top:12px" data-action="save-collection" data-k="' + k.id + '">' + icon('check', 18) + esc(t('save_collection')) + '</button>' +
@@ -2179,7 +2516,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var k = db.khatas.filter(function (x) { return x.id === id; })[0];
     if (!k) { location.hash = '#/'; return ''; }
     var s = computeKhata(k);
-    return topbar() + '<main>' +
+    return topbar() + '<main class="advance">' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/khata/' + k.id + '">' + icon('back') + '</button>' +
       '<h1>' + esc(t('advance_title')) + '</h1></div>' +
       '<div class="card" style="display:flex;align-items:center;gap:12px">' + avatar(k.name) +
@@ -2217,7 +2554,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         rows += '<tr><td>' + round2(months) + ' ' + t('month') + '</td><td class="r">' + money(rr.interest) + '</td><td class="r">' + money(rr.total) + '</td></tr>';
       }
     }
-    return topbar() + '<main>' +
+    return topbar() + '<main class="calculator">' +
       '<div class="page-head"><h1>' + esc(t('interest_calc')) + '</h1></div>' +
       '<form class="form card" id="calc-form" data-mode="' + esc(c.mode) + '">' +
       '<div class="seg"><button type="button" class="' + (c.mode === 'simple' ? 'on' : '') + '" data-mode="simple">' + esc(modeLabel('simple')) + '</button>' +
@@ -2237,15 +2574,15 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<option value="year" ' + (c.unit === 'year' ? 'selected' : '') + '>' + esc(t('year')) + '</option></select></div></div>' +
       '<p class="hint">1 month = 30 days. 1 year = 365 days. Diary buffers apply only in Installment Khata.</p>'+
       '<button class="btn primary block" type="submit">' + icon('calc', 18) + esc(t('calculator')) + '</button></form>' +
-      (res ? '<div class="card" style="margin-top:12px;background:linear-gradient(160deg,#0A6DB4,#005A9E);color:#fff;border:0">' +
+      '<section class="calc-results">'+(res ? '<div class="card" style="margin-top:12px;background:linear-gradient(160deg,#0A6DB4,#005A9E);color:#fff;border:0">' +
         '<div class="hero-top" style="color:#fff;opacity:.85">' + esc(t('total_interest')) + '</div>' +
         '<div style="font-size:30px;font-weight:750;letter-spacing:-.6px;margin:4px 0 10px">' + money(res.interest) + '</div>' +
         '<div class="hero-split"><div><span>' + esc(t('principal')) + '</span><b>' + money(c.principal) + '</b></div>' +
         '<div><span>' + esc(t('maturity')) + '</span><b>' + money(res.total) + '</b></div></div></div>' +
         '<div class="h2">' + esc(t('breakdown')) + '</div><div class="card" style="padding:0;overflow:hidden">' +
-        '<table class="tbl"><thead><tr><th>' + esc(t('duration')) + '</th><th class="r">' + esc(t('interest')) + '</th><th class="r">' + esc(t('maturity')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+        '<table class="tbl"><thead><tr><th>' + esc(t('duration')) + '</th><th class="r">' + esc(t('interest')) + '</th><th class="r">' + esc(t('maturity')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="calc-empty">'+icon('calc',36)+'<h2>Interest estimate</h2><p>Enter a principal, rate and duration to see interest, maturity and a period breakdown.</p></div>') +
       '<p class="small muted center" style="margin:14px 0">' + esc(t('sync_note')) + '</p>' +
-      '</main>' + navBar('calc');
+      '</section></main>' + navBar('calc');
   }
 
   /* ---------- reports ---------- */
@@ -2266,9 +2603,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var max = 1;
     months.forEach(function (m) { max = Math.max(max, m.gave, m.got); });
     var bars = months.map(function (m) {
-      return '<div class="bar"><div class="bw">' +
-        '<i style="height:' + Math.max(2, m.gave / max * 100) + '%"></i>' +
-        '<i class="g" style="height:' + Math.max(2, m.got / max * 100) + '%"></i>' +
+      return '<div class="bar" title="'+esc(monthLabel(m.key)+' · '+t('you_gave')+' '+money(m.gave)+' · '+t('you_got')+' '+money(m.got))+'"><div class="bw">' +
+        '<i style="height:' + (m.gave?Math.max(2, m.gave / max * 100):0) + '%"></i>' +
+        '<i class="g" style="height:' + (m.got?Math.max(2, m.got / max * 100):0) + '%"></i>' +
         '</div><small>' + monthLabel(m.key) + '</small></div>';
     }).join('');
     var rows = db.khatas.map(function (k) {
@@ -2276,7 +2613,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r ' + (s.net > 0 ? 'green' : s.net < 0 ? 'red' : '') + '">' + money(s.net) + '</td><td class="r">' + money(s.earned??s.interest) + '</td></tr>';
     }).join('');
 
-    return topbar() + '<main>' +
+    return topbar() + '<main class="reports">' +
       '<div class="page-head"><h1>' + esc(t('reports')) + '</h1></div>' +
       '<div class="grid2">' +
       '<div class="stat"><span>' + esc(t('youll_get')) + '</span><b class="green">' + money(tt.get) + '</b></div>' +
@@ -2285,16 +2622,16 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<div class="stat"><span>' + esc(t('total_khatas')) + '</span><b>' + db.khatas.length + '</b></div>' +
       '</div>' +
       (tt.penaltyDue||tt.penaltyPaid?'<p>Due penalty <b>'+money(tt.penaltyDue)+'</b> · Penalty recovered <b>'+money(tt.penaltyPaid)+'</b></p>':'')+
-      (db.khatas.some(k=>k.type==='kandhi')?'<div class="card" style="margin-top:12px"><div class="card-title">Kandhi income</div>'+
+      '<div class="rep-pair"><section><div class="h2">Recognized income</div><div class="card">'+closeRow('Interest',money(tt.interest))+closeRow('File charges',money(tt.fees))+closeRow('Penalty receipts',money(tt.penaltyPaid))+closeRow('Total income',money(tt.income))+'</div>'+ (db.khatas.some(k=>k.type==='kandhi')?'<div class="card" style="margin-top:12px"><div class="card-title">Kandhi income</div>'+
         '<div class="kv"><span>File charges at disbursement</span><b>'+money(tt.fees)+'</b></div>'+
         '<div class="kv"><span>Interest recovered</span><b>'+money(tt.kandhiInterest)+'</b></div>'+
         '<div class="kv"><span>Penalty recovered</span><b>'+money(tt.kandhiPen)+'</b></div><div class="kv"><span>Kandhi income to date</span><b>'+money(tt.kandhiIncome)+'</b></div>'+
         '<div class="kv"><span>All accounts · Interest + fees + penalties</span><b>'+money(tt.income)+'</b></div></div>':'')+
       '<p class="hint">Kandhi interest is recognized with each payment. Installment income counts only interest recovered after principal. Simple and compound accounts include accrued interest. Borrowing costs are excluded from income.</p>'+
-      '<div class="h2">' + esc(t('net_flow')) + '</div>' +
+      '</section><section><div class="h2">' + esc(t('net_flow')) + '</div>' +
       '<div class="card"><div class="kv small"><span style="color:var(--blue)">\u25A0 ' + esc(t('you_gave')) + '</span><span style="color:#9CC3E2">\u25A0 ' + esc(t('you_got')) + '</span></div>' +
       '<div class="bars">' + bars + '</div></div>' +
-      '<div class="h2">' + esc(t('all_khatas')) + '</div>' +
+      '</section></div><div class="h2">' + esc(t('all_khatas')) + '</div>' +
       '<div class="card" style="padding:0;overflow:hidden"><table class="tbl"><thead><tr><th>' + esc(t('name')) + '</th><th>' + esc(t('khata_types')) + '</th><th class="r">' + esc(t('total_balance')) + '</th><th class="r">' + esc(t('interest')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="btn-row"><button class="btn soft" data-action="export-csv">' + icon('download', 16) + esc(t('export_csv')) + '</button>' +
       '<button class="btn" data-action="print-all">' + icon('print', 16) + esc(t('print_report')) + '</button></div>' +
@@ -2317,7 +2654,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         '<button class="icon-only" data-nav="#/khata/' + x.k.id + '">' + icon('chev', 17) + '</button></div>';
     }).join('');
 
-    return topbar() + '<main>' +
+    return topbar() + '<main class="reminders">' +
       '<div class="page-head"><button class="icon-btn" data-nav="#/">' + icon('back') + '</button><h1>' + esc(t('reminder')) + '</h1></div>' +
       (all.length ? '<div class="card" style="padding:10px">' + list + '</div>' : '<div class="empty"><h3>' + esc(t('no_reminders')) + '</h3><p>' + esc(t('reminder_note')) + '</p></div>') +
       '<p class="small muted center" style="margin-top:16px">' + esc(t('sync_note')) + '</p>' +
@@ -2327,7 +2664,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   /* ---------- settings ---------- */
   function settingsView() {
     var s = db.settings;
-    return topbar() + '<main>' +
+    return topbar() + '<main class="settings">' +
       '<div class="page-head"><h1>' + esc(t('settings')) + '</h1></div>' +
       '<form class="card" id="settings-form">' +
       '<div class="card-title">' + esc(t('business_name')) + '</div>' +
@@ -2362,7 +2699,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       '<p class="hint">' + esc(t('sync_note')) + '</p></div>' +
 
       '<div class="card"><div class="card-title">' + esc(t('about')) + '</div>' +
-      '<div class="kv"><span>ByajKhata clone</span><b>v' + VERSION + '</b></div>' +
+      '<div class="kv"><span>ByajKhata</span><b>v' + VERSION + '</b></div>' +
       '<div class="kv"><span>' + esc(t('version')) + '</span><b>web (single file)</b></div>' +
       '<p class="hint" style="margin-top:8px">Udhaar khata, byaj and hisaab. Data stays in this browser. No login and no cloud.</p></div>' +
       '</main>' + navBar('settings');
@@ -2555,11 +2892,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   const products={installment:'Installment',kandhi:'Kandhi',simple:'Simple interest',compound:'Compound',none:'No interest'};
   const metrics={
     disbursed:'Net disbursement',collection:'Total collected',principal:'Principal recovered',cashInterest:'Interest collected',
-    closedLoans:'Loans foreclosed',interestWaived:'Interest waived',penaltyWaived:'Penalty waived',principalWaived:'Principal written off',penDue:'Due penalty',penPaid:'Penalty recovered',fees:'File charge income',income:'Recognized income',issued:'New loans',accrual:'Interest accrued',
+    closedLoans:'Loans foreclosed',interestWaived:'Interest waived',penaltyWaived:'Penalty waived',principalWaived:'Principal written off',dueOn:'Due on date',nextWeek:'Next 7 days',penDue:'Due penalty',penPaid:'Penalty recovered',fees:'File charge income',income:'Recognized income',issued:'New loans',accrual:'Interest accrued',
     balance:'Outstanding balance',capital:'Principal outstanding',due:'Unpaid through date',late:'Overdue EMIs',active:'Open loans',
     borrowed:'Borrowed / advances in',repaid:'Repayments out',payable:'Balance payable',review:'Review required'
   };
-  const snapshots=['penDue','balance','capital','due','late','active','payable','review'];
+  const snapshots=['dueOn','nextWeek','penDue','balance','capital','due','late','active','payable','review'];
   const countKeys=['closedLoans','issued','active','review'];
   const rules={
     installment:'Principal first. Income starts after net disbursement is recovered.',
@@ -2602,6 +2939,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           for(const p of k.penalties||[])for(const x of p.receipts)add({...x,note:'Penalty · '+fmtDate(p.date)+' · '+(x.note||p.note)},{penPaid:x.amount,income:x.amount,collection:x.amount});
           const info=installmentInfo(k,to);
           item.due=info.dueNow;item.late=info.overdue;item.next=info.nextDue;
+          item.dueOn=round2(info.dueNow-info.overdue);
+          if(info.nextDue){
+            const until=addDays(to,7);
+            for(let i=info.matured+1;i<=info.count;i++){
+              const row=info.row(i);if(row.due>until)break;
+              if(row.amt>0){item.nextWeek=round2(item.nextWeek+row.amt);item.upcomingDate=item.upcomingDate||row.due;}
+            }
+          }
         }
         let paid=0,prior=0;
         for(const x of k.txns.slice().sort((a,b)=>a.date.localeCompare(b.date))){
@@ -2646,14 +2991,14 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
   function dashReport(d,key){
     if(!key){
-      const fields=['disbursed','collection','principal','cashInterest','fees','penDue','penPaid','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review',...(d.totals.closedLoans?['closedLoans','interestWaived','penaltyWaived','principalWaived']:[])];
+      const fields=['disbursed','collection','principal','cashInterest','fees','penDue','penPaid','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review','dueOn','nextWeek',...(d.totals.closedLoans?['closedLoans','interestWaived','penaltyWaived','principalWaived']:[])];
       const names=['Account','Phone','Product',...fields.map(x=>metrics[x])];
       return {title:'Portfolio overview',names,rows:d.accounts.map(a=>[a.k.name,a.k.phone||'',products[a.k.type],...fields.map(x=>a[x])]),sum:['Total','','',...fields.map(x=>d.totals[x])]};
     }
     const rows=dashRows(d,key),byAccount=snapshots.includes(key)||['income','accrual'].includes(key);
     const extras=key==='closedLoans'?['collection','interestWaived','penaltyWaived','principalWaived']:key==='income'?['cashInterest','accrual','fees','penPaid']:key==='collection'?['principal','cashInterest','penPaid']:key==='issued'?['disbursed']:key==='disbursed'?['fees']:key==='active'?['balance']:[];
-    const names=['Account','Phone','Product',byAccount?'As of':'Date',byAccount?'Next unpaid EMI':'Payment mode',...extras.map(x=>metrics[x]),metrics[key]];
-    const result=rows.map(r=>[r.k.name,r.k.phone||'',products[r.k.type],byAccount?d.to:r.x.date,byAccount?r.next||'':modeText(r.x)||'—',...extras.map(x=>r[x]||0),r[key]]);
+    const names=['Account','Phone','Product',byAccount?'As of':'Date',byAccount?(['dueOn','nextWeek'].includes(key)?'EMI due date':'Next unpaid EMI'):'Payment mode',...extras.map(x=>metrics[x]),metrics[key]];
+    const result=rows.map(r=>[r.k.name,r.k.phone||'',products[r.k.type],byAccount?d.to:r.x.date,byAccount?(key==='nextWeek'?r.upcomingDate:key==='dueOn'?d.to:r.next)||'':modeText(r.x)||'—',...extras.map(x=>r[x]||0),r[key]]);
     return {names,title:metrics[key],rows:result,sum:['Total','','','','',...[...extras,key].map(x=>round2(rows.reduce((t,r)=>t+(r[x]||0),0)))]};
   }
   function dashboardView(id){
@@ -2669,9 +3014,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     const opts=(map,current)=>Object.entries(map).map(([k,l])=>'<option value="'+k+'" '+(current===k?'selected':'')+'>'+esc(l)+'</option>').join('');
     const filters='<div class="dfilters"><select aria-label="Product" id="d-product">'+opts({all:'All khatas',...products},ds.product)+'</select><select aria-label="Period" id="d-period">'+opts({all:'All time',today:'Today',week:'Last 7 days',month:'This month',custom:'Custom dates'},ds.period)+'</select></div>'+
       (ds.period==='custom'?'<form id="d-dates"><label>From<input required name="dfrom" type="date" max="'+todayISO()+'" value="'+esc(ds.from)+'"></label><label>To<input required name="dto" type="date" max="'+todayISO()+'" value="'+esc(ds.to)+'"></label><button>Apply</button></form>':'');
-    const head=topbar()+'<main class="board"><div class="dhead"><div><small>'+esc(db.settings.business||'ByajKhata')+'</small><h1>'+(key?metrics[key]:'Lending dashboard')+'</h1></div>'+
-      (key?'<button data-nav="#/dashboard">← Overview</button>':'<button data-nav="#/add">'+icon('plus',16)+' Add Khata</button>')+'</div>'+filters+
-      '<div class="dtools"><span>'+dashPeriod(d)+'</span><button data-dl="xlsx">'+icon('download',14)+' Excel</button><button data-dl="pdf">'+icon('download',14)+' PDF</button></div>';
+    const head=topbar()+'<main class="board"><div class="dhead"><div><small>'+esc(db.settings.business||'Portfolio overview')+'</small><h1>'+(key?metrics[key]:'Lending dashboard')+'</h1></div>'+
+      (key?'<button data-nav="#/dashboard">← Overview</button>':'<button data-nav="#/add">'+icon('plus',16)+' Add Khata</button>')+'</div><div class="report-tools">'+filters+
+      '<div class="dtools"><span>'+dashPeriod(d)+'</span><button data-dl="xlsx">'+icon('download',14)+' Excel</button><button data-dl="pdf">'+icon('download',14)+' PDF</button></div></div>';
     const end='</main>'+navBar('dashboard');
     if(key){
       const list=dashRows(d,key),sum=round2(list.reduce((a,row)=>a+row[key],0));
@@ -2679,18 +3024,25 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         const k=a.k,x=a.x;
         const sub=x?[fmtDate(x.date),modeText(x),x.note].filter(Boolean).join(' · '):
          key==='income'?(scheduledType(k.type)?'Interest '+money(a.cashInterest)+' · Fees '+money(a.fees)+' · Penalties '+money(a.penPaid):'Accrued '+money(a.accrual)):
-         a.next?'Next unpaid '+fmtDate(a.next):'As of '+fmtDate(d.to);
+         key==='nextWeek'?'First due in range '+fmtDate(a.upcomingDate):key==='dueOn'?'Due '+fmtDate(d.to):a.next?'Next unpaid '+fmtDate(a.next):'As of '+fmtDate(d.to);
         const split=key==='closedLoans'?'Received '+money(a.collection)+' · Interest waived '+money(a.interestWaived):key==='collection'&&x?.principalWaived!==undefined?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest)+' · Penalty '+money(a.penPaid):key==='collection'&&a.penPaid?'Penalty '+money(a.penPaid):key==='collection'?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest):
           key==='disbursed'&&a.fees?'File charge '+money(a.fees):'';
         return '<button class="drow"  data-nav="#/khata/'+k.id+'"><span><b>'+esc(k.name)+'</b> <em>'+products[k.type]+'</em><small>'+esc(k.phone||'')+' '+(hidden?'':esc(sub))+'</small>'+(split&&!hidden?'<small>'+esc(split)+'</small>':'')+'</span><strong>'+show(key,a[key])+icon('chev',15)+'</strong></button>';
       }).join('');
       return head+'<div class="dlist"><div class="dtotal"><span>'+list.length+' records · '+new Set(list.map(x=>x.k.id)).size+' khatas</span><strong>'+show(key,sum)+'</strong></div>'+
-        '<input type="search" placeholder="Search name or phone" id="d-search" value="'+esc(ds.q)+'">'+(detail||'<p>No matching entries for this selection.</p>')+
-        (list.length>ds.limit?'<button class="btn soft block" data-dmore>Show more</button>':'')+'</div><p class="dnote">'+(snapshots.includes(key)?'Balances are measured at the end of the selected period.':'Exports include all matching rows, including those below Show more.')+'</p>'+end;
+        '<input type="search" placeholder="Search name or phone" id="d-search" value="'+esc(ds.q)+'"><div id="drill-results">'+(detail||'<p>No matching entries for this selection.</p>')+
+        (list.length>ds.limit?'<button class="btn soft block" data-dmore>Show more</button>':'')+'</div></div><p class="dnote">'+(snapshots.includes(key)?'Balances are measured at the end of the selected period.':'Exports include all matching rows, including those below Show more.')+'</p>'+end;
     }
-    const card=(k,caption='')=>'<button class="dmetric" '+link(k)+'><span>'+metrics[k]+icon('chev',14)+'</span><b>'+show(k,v[k])+'</b>'+(caption?'<small>'+caption+'</small>':'')+'</button>';
+    const card=(k,caption='')=>'<button class="dmetric" '+link(k)+'><span>'+(k==='dueOn'&&to===todayISO()?'Due today':metrics[k])+icon('chev',14)+'</span><b>'+show(k,v[k])+'</b>'+(caption?'<small>'+caption+'</small>':'')+'</button>';
     const names=Object.keys(products).filter(k=>ds.product==='all'||k===ds.product);
     const total=v.balance||1;
+    const colors={installment:'#65b9ff',kandhi:'#44ddbb',simple:'#ffca74',compound:'#c7a3f3',none:'#b5c8d7'};
+    let offset=0;
+    const ring='<svg class="portfolio-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41" fill="none" stroke="#ffffff24" stroke-width="11"/>'+
+      (hidden?'':names.map(p=>{
+        const length=100*d.groups[p].balance/total,at=offset;offset+=length;
+        return length?'<circle cx="50" cy="50" r="41" fill="none" stroke="'+colors[p]+'" stroke-width="11" pathLength="100" stroke-dasharray="'+length+' 100" stroke-dashoffset="'+(-at)+'" transform="rotate(-90 50 50)"/>':'';
+      }).join(''))+'<text x="50" y="54" text-anchor="middle" fill="white" font-size="17" font-weight="600">'+esc(db.settings.currency)+'</text></svg>';
     const groupRows=names.map(p=>{
       const g=d.groups[p];
       return '<div class="dproduct"><button data-segment="'+p+'"><i class="dp-'+p+'"></i>'+products[p]+icon('chev',14)+'</button>'+
@@ -2698,14 +3050,17 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }).join('');
     return head+
       '<section class="dhero"><div><small>Outstanding · '+fmtDate(to)+'</small><button '+link('balance')+'>'+show('balance',v.balance)+icon('chev',20)+'</button><button class="dopen" '+link('active')+'>'+show('active',v.active)+' open loans</button></div>'+
-      '<div class="dshare"><small>Outstanding by product</small><div class="dtrack">'+(hidden?'':names.map(p=>'<i class="dp-'+p+'" style="width:'+100*d.groups[p].balance/total+'%"></i>').join(''))+'</div>'+
-      '<div class="dlegend">'+names.map(p=>'<button data-segment="'+p+'"><i class="dp-'+p+'"></i>'+products[p]+' '+(hidden?'':Math.round(100*d.groups[p].balance/total)+'%')+'</button>').join('')+'</div></div></section>'+
+      '<div class="dshare">'+ring+'<div><small>Outstanding by product</small><div class="dtrack">'+(hidden?'':names.map(p=>'<i class="dp-'+p+'" style="width:'+100*d.groups[p].balance/total+'%"></i>').join(''))+'</div>'+
+      '<div class="dlegend">'+names.map(p=>'<button data-segment="'+p+'"><i class="dp-'+p+'"></i>'+products[p]+' '+(hidden?'':Math.round(100*d.groups[p].balance/total)+'%')+'</button>').join('')+'</div></div></div></section>'+
       (v.review?'<button class="dwarn" '+link('review')+'>'+v.review+' legacy plans excluded. Review loans →</button>':'')+
       '<h2>Activity <small>Selected period</small></h2><div class="dgrid">'+card('disbursed','Cash issued after deductions')+card('collection','Actual receipts')+card('income','Interest, fees & received penalties')+card('issued','First loan issue per khata')+'</div>'+
-      (['all','installment','kandhi'].includes(ds.product)?'<h2>Penalties</h2><div class="dgrid">'+card('penDue','Unpaid at period end')+card('penPaid','Received in selected period')+'</div>':'')+
-      (['all','installment','kandhi'].includes(ds.product)?'<h2>Foreclosures <small>Selected period</small></h2><div class="dgrid">'+card('closedLoans','View settlement receipts')+card('interestWaived','Excluded from income')+(v.penaltyWaived||v.principalWaived?card('penaltyWaived')+card('principalWaived'):'')+'</div>':'')+
+      (['all','installment','kandhi'].includes(ds.product)?'<h2>EMI collections <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid schedule-grid">'+card('late','Earlier unpaid EMIs')+card('dueOn','Unpaid on '+fmtShort(to))+card('due','Overdue + due on date')+card('nextWeek',fmtShort(addDays(to,1))+' – '+fmtShort(addDays(to,7)))+'</div>':'')+
+      '<h2>Loan balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('balance','Includes interest & penalties')+card('active')+card('payable','Borrowings & advances')+'</div>'+
       '<h2>Recovery & income</h2><div class="dgrid">'+card('principal')+card('cashInterest','Part of collections')+card('fees','Kandhi · At issue')+card('accrual','Simple & compound')+'</div>'+
-      '<h2>Balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('balance','Includes interest & due penalties')+card('due','Scheduled EMIs only')+card('late','Excludes today')+'</div>'+
+      '<div class="paired"><section>'+
+      (['all','installment','kandhi'].includes(ds.product)?'<h2>Penalties</h2><div class="dgrid">'+card('penDue','Unpaid at period end')+card('penPaid','Received in selected period')+'</div>':'')+
+      '</section><section>'+(['all','installment','kandhi'].includes(ds.product)?'<h2>Foreclosures <small>Selected period</small></h2><div class="dgrid">'+card('closedLoans','View settlement receipts')+card('interestWaived','Excluded from income')+(v.penaltyWaived||v.principalWaived?card('penaltyWaived')+card('principalWaived'):'')+'</div>':'')+
+      '</section></div>'+
       '<h2>Product breakdown <small>Select a figure</small></h2><section class="dlist"><div class="dcolumns"><span>Khata</span><span>Disbursed</span><span>Collected</span><span>Income</span><span>Outstanding</span></div>'+groupRows+'</section>'+
       '<p class="dnote">'+(ds.product==='all'?'Installment income starts after principal recovery. Kandhi counts fees at issue and proportional interest on collection. Simple and compound recognize accrued interest. Interest collected is shown separately and is never added twice.':rules[ds.product])+'</p>'+
       '<details class="dother" '+(v.payable||v.borrowed||v.repaid?'open':'')+'><summary>Borrowings & advances</summary><div class="dgrid">'+card('borrowed')+card('repaid')+card('payable','As of '+fmtDate(to))+'</div></details>'+end;
@@ -2743,7 +3098,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   }
   function makeXLSX(report){
     const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-    const col=n=>String.fromCharCode(65+n),last=col(report.names.length-1);
+    const col=n=>(n>=26?col(Math.floor(n/26)-1):'')+String.fromCharCode(65+n%26),last=col(report.names.length-1);
     const clean=v=>esc(String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,''));
     const row=(values,num,style)=>'<row r="'+num+'" ht="'+(num===1?28:21)+'" customHeight="1">'+values.map((v,j)=>{
       const cell='<c r="'+col(j)+num+'" ';
@@ -2773,7 +3128,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
   function makePDF(report){
     const canvas=document.createElement('canvas');canvas.width=1684;canvas.height=1190;
     const ctx=canvas.getContext('2d'),pages=[],all=report.rows.concat([report.sum]),size=21;
-    const blocks=report.names.length>10?[[0,1,2,3,4,5,6,9],[0,1,2,7,8,10,11,12,13],[0,1,2,14,15,16,17,18,19,20,21],...(report.names.length===26?[[0,1,2,22,23,24,25]]:[])]:[report.names.map((_,n)=>n)];
+    const blocks=report.names.length>10?[[0,1,2,3,4,5,6,9],[0,1,2,7,8,10,11,12,13],[0,1,2,14,15,22,23,16,17],[0,1,2,18,19,20,21],...(report.names.length===28?[[0,1,2,24,25,26,27]]:[])]:[report.names.map((_,n)=>n)];
     const pageCount=blocks.length*Math.ceil(all.length/size);
     function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
     function label(value,x,y,w,px,bold,color,right=false){
@@ -2782,7 +3137,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     for(const [groupIndex,cols] of blocks.entries())for(let start=0;start<all.length;start+=size){
       rect(0,0,1684,1190,'white');rect(52,52,9,91,'#08796f');
-      label(report.title+(blocks.length>1?'   /   '+['Cash flow','Income and balances','Activity and borrowings','Foreclosures'][groupIndex]:''),82,91,1350,37,true,'#0e314d');
+      label(report.title+(blocks.length>1?'   /   '+['Cash flow','Income and balances','Collections and activity','Borrowings and review','Foreclosures'][groupIndex]:''),82,91,1350,37,true,'#0e314d');
       label(report.subtitle,82,133,1420,22,false,'#45637b');
       label((pages.length+1)+' / '+pageCount,1450,90,170,21,true,'#08796f',true);
       const weights=cols.map(j=>j===0?1.7:report.names[j]==='Payment mode'?1.65:1);
@@ -2825,6 +3180,18 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     return joinBytes(chunks);
   }
 
+  function updateMatches(ledger){
+    const selector=ledger?'#ledger-results':'#drill-results',target=$(selector);
+    if(!target||!document.createElement)return false;
+    const temp=document.createElement('template');
+    temp.innerHTML=ledger?homeView():dashboardView(parseHash().id);
+    for(const sel of [selector,ledger?'.count-label':'.dtotal']){
+      const newEl=temp.content.querySelector(sel),el=$(sel);
+      if(el&&newEl)el.replaceChildren(...newEl.childNodes);
+    }
+    if(ledger)$('[data-action="clear-query"]').hidden=!state.query;
+    return true;
+  }
   /* ---------- router ---------- */
   function parseHash() {
     var h = (location.hash || '').replace(/^#\/?/, '');
@@ -2862,6 +3229,16 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     else if (r.name === 'reminders') html = remindersView();
     else html = homeView();
     app.innerHTML = html;
+    if(state.focusQ&&$('#q')){state.focusQ=false;$('#q').focus();}
+    if(app.querySelectorAll){
+      for(const label of app.querySelectorAll('label:not([for])')){
+        const control=label.nextElementSibling;
+        if(control?.matches('input,select,textarea')){
+          if(!control.id)control.id='field-'+(control.name||uid());
+          label.htmlFor=control.id;
+        }
+      }
+    }
     renderModal();
     const cf=$('#fc-form');if(cf)refreshClosing(cf);
     const rangeForm=$('#range-form');if(rangeForm)refreshRange(rangeForm);
@@ -2960,7 +3337,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     var lang = closest(e.target, '[data-lang]');
     if (lang) { db.settings.lang = lang.getAttribute('data-lang'); save(); render(); return; }
 
-    var mode = closest(e.target, '[data-mode]');
+    var mode = closest(e.target, 'button[data-mode]');
     if (mode) {
       var m = mode.getAttribute('data-mode');
       $$('#calc-form [data-mode]').forEach(function (b) { b.classList.toggle('on', b === mode); });
@@ -3030,14 +3407,9 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if(k?.closure&&['save-collection','settle','del-txn'].includes(a))return toast('Reverse the foreclosure first.');
     if(a==='more-accounts'){state.listLimit=(state.listLimit||60)+60;render();return;}
-    if(a==='toggle-search'&&(!location.hash||parseHash().name!=='home')){state.showSearch=true;go('#/');return;}
-    if (a === 'toggle-search') {
-      state.showSearch = !state.showSearch;
-      if (!state.showSearch) state.query = '';
-      render();
-      var q = state.showSearch ? $('#q') : null;
-      if (q) q.focus();
-      return;
+    if(a==='clear-query'){state.query='';$('#q').value='';if(!updateMatches(true))render();$('#q')?.focus();return;}
+    if(a==='toggle-search'){
+      state.focusQ=true;state.query='';state.product='';state.filter='all';state.listLimit=60;go('#/');return;
     }
     if (a === 'toggle-hide') { db.settings.hide = !db.settings.hide; save(); render(); return; }
     if (a === 'cycle-sort') {
@@ -3051,6 +3423,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     }
     if(a==='print'&&k&&review(k))return toast('Review and save this old plan in Edit before printing.');
     if (a === 'print' && k) { state.sheet = null; renderModal(); doPrint(khataStatement(k, computeKhata(k))); return; }
+    if(a==='more-emi'&&k&&!k.closure){
+      const count=$$('#emi-rows [data-emi-row]').length,rows=pendingEmis(k,count+101).slice(count);
+      act.insertAdjacentHTML('beforebegin',rows.slice(0,100).map(x=>emiRowHTML(x,x.amt)).join(''));
+      if(rows.length<=100)act.remove();return;
+    }
     if(a==='paid-today'){
       const selected=$$('#emi-rows [data-pick]:checked');
       if(!selected.length)return toast(t('emi_pick_none'));
@@ -3070,7 +3447,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       });
       if (badDate) { toast(t('date_invalid')); return; }
       if (futureDate) { toast('Change future payment dates to the actual date received.'); return; }
-      var pending=pendingEmis(k);
+      var pending=pendingEmis(k,Math.max(100,$$('#emi-rows [data-emi-row]').length));
       if(review(k))return toast('Review and save the plan in Edit first.');
       if($('#bulk-single')?.checked){
         const available=new Map(pending.map(e=>[e.n,e]));
@@ -3184,6 +3561,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       return;
     }
     if(e.target.tagName==='SELECT'&&closest(e.target,'#khata-form .terms-installment')){updateInstHint(e.target.name);return;}
+    if(e.target.id==='ledger-type'){state.product=e.target.value;state.listLimit=60;render();return;}
     if(e.target.id==='d-product'||e.target.id==='d-period'){
       if(e.target.id==='d-product')ds.product=e.target.value;
       else {ds.period=e.target.value;if(ds.period==='custom'&&!ds.to){ds.to=todayISO();ds.from=ds.to.slice(0,7)+'01';}}
@@ -3222,7 +3600,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
           if(!confirm('Restore '+p.khatas.length+' accounts? This replaces all '+db.khatas.length+' current accounts on this device.'))return;
           db=p;
           try{save();}catch(e){return;}
-          state.unlocked=!db.settings.pin;state.pin='';state.query='';state.filter='all';state.sheet=null;state.reminderFor=null;
+          state.unlocked=!db.settings.pin;state.pin='';state.query='';state.product='';state.filter='all';state.sheet=null;state.reminderFor=null;
           render();toast(t('imported'));
         } catch (err) { toast(t('invalid_file')); }
         finally{restore.value='';}
@@ -3251,11 +3629,11 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       updateInstHint(e.target.name);return;
     }
     if(e.target.id==='d-search'){
-      ds.q=e.target.value;ds.limit=50;const pos=e.target.selectionStart;render();
+      ds.q=e.target.value;ds.limit=50;if(updateMatches(false))return;const pos=e.target.selectionStart;render();
       const q=$('#d-search');if(q){q.focus();q.setSelectionRange(pos,pos);}return;
     }
     if (e.target.id === 'q') {
-      state.listLimit=60;state.query = e.target.value;
+      state.listLimit=60;state.query = e.target.value;if(updateMatches(true))return;
       var pos = e.target.selectionStart;
       render();
       var q = $('#q');
@@ -3380,19 +3758,24 @@ table.tbl td.r,table.tbl th.r{text-align:right}
       var kk = db.khatas.filter(function (x) { return x.id === kid; })[0];
       if (!kk||kk.closure) return;
       var fdd = new FormData(f);
-      var amount = round2(num(fdd.get('amount')));
+      const rawAmt=Number(fdd.get('amount'));
+      if(!Number.isSafeInteger(Math.round(rawAmt*100))||rawAmt!==round2(rawAmt))return toast('Enter an amount with up to two decimals.');
+      var amount = round2(rawAmt);
       if (amount <= 0) { toast(t('amount')); return; }
       var payMode = String(fdd.get('mode') || 'cash');
+      if(!PART_KEYS.includes(payMode)&&payMode!=='mixed')return toast('Choose a payment mode.');
       var parts = null;
       if (payMode === 'mixed') {
         var boxEl = $('#mixed-box');
-        var pSum = 0, anyPart = false;
+        var pSum = 0, anyPart = false,invalidPart=false;
         parts = {};
         PART_KEYS.forEach(function (m) {
           var el = boxEl ? boxEl.querySelector('[data-part="' + m + '"]') : null;
-          var v = round2(Math.max(0, num(el && el.value)));
+          var v=Number(el?.value||0);
+          if(!Number.isFinite(v)||v<0||round2(v)!==v){invalidPart=true;return;}
           if (v > 0) { parts[m] = v; pSum = round2(pSum + v); anyPart = true; }
         });
+        if(invalidPart)return toast('Check the payment split.');
         if (!anyPart) { toast(t('mixed_none')); return; }
         if (pSum !== amount) { toast(t('mixed_mismatch')); return; }
       }
@@ -3405,6 +3788,7 @@ table.tbl td.r,table.tbl th.r{text-align:right}
         mode: payMode,
         interest: 0
       };
+      if(!['gave','got'].includes(tx.dir))return toast('Check the payment direction.');
       tx.manual=true;
       if(!validDate(tx.date)||tx.date>todayISO())return toast(t('date_future'));
       if (parts) tx.parts = parts;
@@ -3478,11 +3862,19 @@ table.tbl td.r,table.tbl th.r{text-align:right}
     if (f.id === 'settings-form') {
       e.preventDefault();
       db.settings.business = String(new FormData(f).get('business') || '').trim();
-      save(); toast(t('saved'));
+      save(); render(); toast(t('saved'));
       return;
     }
   });
 
+  document.addEventListener('keydown',function(e){
+    if(db.settings.pin&&!state.unlocked)return;
+    if(e.key==='Escape'&&(state.sheet||state.reminderFor)){state.sheet=null;state.reminderFor=null;renderModal();return;}
+    if(e.key==='Enter'&&e.target.matches?.('[data-open]')){e.preventDefault();e.target.click();return;}
+    if(e.key==='/'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.matches?.('input,textarea,select,[contenteditable]')&&!$('main form')){
+      e.preventDefault();$('.desktop-search')?.click();
+    }
+  });
   /* ---------- boot ---------- */
   try {
     load();
