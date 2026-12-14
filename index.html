@@ -803,6 +803,41 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 @media(max-height:670px){#range-form>section:last-child,#fc-form>section:last-child,#khata-form>.field:first-child{position:static}}
 @media(max-width:739px){.dhead>div:first-child{flex:1}.btn-row .btn{padding-inline:9px}.pen .kv{flex-wrap:wrap}.txn .tm{min-width:0}.hero-split>div{max-width:50%}}
 }
+/* Insets belong to the customer document, leaving no page margin for browser headers. */
+@media print{
+  @page customer {size:A4 portrait;margin:0}
+  #print-root.customer-copy{page:customer;margin:0;padding:0}
+  #print-root.customer-copy .stmt{box-sizing:border-box;margin:0;width:100%;max-width:none;padding:12mm 13mm 13mm;box-decoration-break:clone;-webkit-box-decoration-break:clone;color:#17374b;font:11px/1.36 Arial,"Noto Sans Devanagari",sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .customer-copy .cs-top{break-inside:avoid;break-after:avoid}
+  .customer-copy .cs-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 11px;border-bottom:2px solid #06746b}
+  .customer-copy .cs-header h1{font-size:21px;letter-spacing:-.55px;line-height:1.17;margin:0 0 4px;color:#12334d}
+  .customer-copy .cs-header small{font-size:10px;color:#416076;font-weight:600}
+  .customer-copy .cs-type{font-size:10px;letter-spacing:1.2px;color:#075d56;font-weight:700;padding:6px 10px;border:1px solid #a1cfc7;border-radius:5px;background:#edf8f6;white-space:nowrap;text-transform:uppercase}
+  .customer-copy .cs-id{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:12px 0}
+  .customer-copy .cs-id b{font-size:15px;letter-spacing:-.2px}
+  .customer-copy .cs-id span{color:#456075}
+  .customer-copy .cs-id span:first-child{color:#18394b}
+  .customer-copy .cs-id span:last-child{text-align:right}
+  .customer-copy .cs-money{display:grid;grid-template-columns:1fr 1fr;border:1px solid #c7dbe3;border-radius:8px;overflow:hidden}
+  .customer-copy .cs-money div{padding:10px 14px;background:#f2f7fa}
+  .customer-copy .cs-money div+div{background:#e6f6f2;color:#005e54;border-left:1px solid #c7dbe3}
+  .customer-copy .cs-money span{font-size:10px;font-weight:600;letter-spacing:.2px}
+  .customer-copy .cs-money b{display:block;font-size:19px;letter-spacing:-.4px;margin-top:1px}
+  .customer-copy .schedule-title{margin-top:10px;gap:6px;color:#345269;flex-wrap:wrap;font-size:10.5px}
+  .customer-copy .cs-close{break-inside:avoid;background:#f4f8fa;border-left:3px solid #14766c;padding:9px 12px;margin-top:10px}
+  .customer-copy .cs-close p{margin:4px 0 0}
+  .customer-copy table{font-size:10.5px;line-height:1.3}
+  .customer-copy table thead{display:table-header-group;break-inside:avoid;break-after:avoid}
+  .customer-copy table tr{break-inside:avoid;page-break-inside:avoid}
+  .customer-copy table td,.customer-copy table th{border:1px solid #d9e4eb;padding:4.5px 4px;vertical-align:middle}
+  .customer-copy table th{background:#e6eff4;border-bottom:1.5px solid #237973;color:#153d51;font-size:10px}
+  .customer-copy .repayment th.sheet-id{font-size:9.5px;color:#577180;background:white;border:0;padding:5px 1px}
+  .customer-copy .repayment .done{color:#006354}
+  .customer-copy .repayment .late{color:#993e23}
+  .customer-copy .repayment .grand td{background:#eaf4f5;border-top:1px solid #237973}
+  .customer-copy h3,.customer-copy h3+p{break-after:avoid}
+  .customer-copy .meta{gap:8px 17px}
+}
 </style>
 </head>
 <body>
@@ -819,7 +854,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -2366,10 +2401,10 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     }
     save();f._saved=true;go('#/penalty/'+id);toast(t('saved'));
   }
-  function penaltyStatement(k,remaining){
+  function penaltyStatement(k){
     if(!k.penalties?.length)return '';
     const v=penaltyStats(k);
-    return '<h3>Penalty statement</h3><p>Due penalty <b>'+money(v.due)+'</b> · Penalty recovered <b>'+money(v.paid)+'</b> · Total outstanding including penalties <b>'+money(round2(remaining+v.due))+'</b></p>'+
+    return '<h3>Penalty statement</h3><p>Due penalty <b>'+money(v.due)+'</b> · Penalty recovered <b>'+money(v.paid)+'</b></p>'+
       '<table><thead><tr><th>Charged on</th><th>Reason</th><th>Charge</th><th>Received on</th><th>Mode / reference</th><th>Received</th><th>Due</th></tr></thead><tbody>'+
       k.penalties.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>{
         let left=p.amount;
@@ -2768,25 +2803,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const freq=freqName(k.installments);
     const metric=(label,value)=>'<div><span>'+label+'</span><b>'+esc(value)+'</b></div>';
     const m=v=>esc(money(v));
-    const isK=k.type==='kandhi';
-    const rows=[];
-    // Allocate each receipt's exact share across its installments in date order.
-    if(isK){
-      const byTx=new Map();
-      for(let n=1;n<=info.count;n++)for(const part of info.row(n).parts){
-        if(!byTx.has(part.x))byTx.set(part.x,[]);
-        byTx.get(part.x).push(part);
-      }
-      let received=0,interest=0;
-      for(const x of k.txns.slice().sort((a,b)=>a.date.localeCompare(b.date))){
-        for(const piece of byTx.get(x)||[]){
-          received+=piece.part;
-          const next=kandhiInterest(k,received);
-          piece.interest=(next-interest)/100;piece.principal=(piece.part-next+interest)/100;
-          interest=next;
-        }
-      }
-    }
+    const isK=k.type==='kandhi', rows=[];
     for(let n=1;n<=info.count;n++){
       const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
       const last=parts.length?parts[parts.length-1].x.date:'';
@@ -2797,30 +2814,24 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         x.mode?shortMode(x.mode):x.note==='Settlement'?'Settlement':'—');
       rows.push('<tr data-installment="'+n+'"><td>'+n+'</td><td>'+fmtDate(e.due)+'</td>'+
         '<td class="r">'+m(e.value)+'</td><td>'+lines(({x})=>fmtDate(x.date))+'</td>'+
-        '<td class="r">'+lines(({part,principal,interest})=>m(part/100)+(isK?'<br><small>P '+m(principal)+'<br>I '+m(interest)+'</small>':''))+'</td><td>'+lines(mode)+'</td>'+
+        '<td class="r">'+lines(({part})=>m(part/100))+'</td><td>'+lines(mode)+'</td>'+
         '<td class="r">'+m(k.closure?0:e.amt)+'</td><td class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+'</td></tr>');
     }
-    return '<article class="stmt repayment"><div class="sh"><div><h1>'+esc(db.settings.business||'ByajKhata')+
-      '</h1><strong>'+(isK?'Kandhi statement':'Installment statement')+'</strong></div><div class="r">'+(borrowed?'Loan taken':'Loan given')+
-      '<br>As of '+fmtDate(now)+'</div></div>'+
-      '<div class="identity"><b>'+esc(k.name)+'</b> '+esc(k.phone||'')+' &nbsp; · &nbsp; Start '+fmtDate(k.startDate)+
-      ' &nbsp; · &nbsp; '+esc(freq)+' &nbsp; · &nbsp; '+info.count+' installments</div>'+
-      '<div class="figures">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Net received':'Net disbursed',money(k.instDisbursed))+
-      metric('Contracted interest',money(k.instInterest))+metric(k.closure?'Original scheduled total':'Total repayment',money(info.total))+
-      metric(borrowed?'Total repaid':k.closure?'EMIs before closure':k.penalties?.length?'EMI collected':'Total collected',money(info.paid))+metric(borrowed?'Interest paid':'Interest recovered',money(Math.abs(s.interest)))+
-      metric('Due without interest',money(Math.abs(s.principal)))+metric('Due with interest',money(info.remaining))+
-      (isK?metric('File charge deducted',money(s.fee))+metric('Principal recovered',money(s.principalRecovered))+
-      metric('Interest remaining',money(k.closure?0:round2(k.instInterest-s.interest)))+metric(s.repaid?'Total income to date':'Income from EMIs',money(s.repaid?round2(s.income+penaltyStats(k).paid):0)):'')+'</div>'+
-      (isK?'<p>Received amounts include principal (P) and interest (I). The file charge was deducted at disbursement.</p>':'')+
-      (k.closure?closeSummary(k):'')+
+    const c=k.closure;
+    const closed=c?'<div class="cs-close"><b>Foreclosed · '+fmtDate(c.date)+'</b><p>Final loan payment '+m(round2(c.principal+c.interest))+
+      (c.mode?' · '+esc(modeText(c)):'')+'</p><p>Interest waived '+m(c.interestWaived)+(c.penaltyWaived?' · Penalty waived '+m(c.penaltyWaived):'')+'</p></div>':'';
+    return '<article class="stmt repayment"><div class="cs-top"><header class="cs-header"><div><h1>'+esc(db.settings.business||'ByajKhata')+
+      '</h1><small>'+(isK?'Kandhi':'Installment')+' statement</small></div><span class="cs-type">'+(borrowed?'Borrowing account':'Loan account')+'</span></header>'+
+      '<div class="cs-id"><span><b>'+esc(k.name)+'</b>'+(k.phone?' &nbsp; · &nbsp; '+esc(k.phone):'')+'</span>'+
+      '<span>Start '+fmtDate(k.startDate)+' &nbsp; · &nbsp; '+esc(freq)+' &nbsp; · &nbsp; '+info.count+' installments</span></div>'+
+      '<div class="cs-money">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Total repaid':'Total collected',money(s.repaid))+'</div>'+
+      (k.penalties?.length?'<small>Penalties are shown separately below.</small>':'')+closed+
       '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(k.closure?0:info.count-info.paidCount)+' remaining</b>'+
-      '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span><span>Next unpaid EMI <b>'+(fmtDate(info.nextDue)||'—')+'</b></span></div>'+
-      '<table><colgroup>'+[5,14,12,14,12,16,12,15].map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
-      '<thead><tr><th colspan="8" class="sheet-id">'+esc(k.name)+' &nbsp; · &nbsp; '+fmtDate(k.startDate)+' &nbsp; · &nbsp; '+info.count+' installments &nbsp; · &nbsp; As of '+fmtDate(now)+'</th></tr><tr><th>No.</th><th>Due date</th><th class="r">EMI</th><th>Actual paid date</th><th class="r">'+(borrowed?'Paid':'Received')+
+      '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span><span>Next unpaid EMI <b>'+(fmtDate(info.nextDue)||'—')+'</b></span></div></div>'+
+      '<table><colgroup>'+[5,13,10,14,11,21,11,15].map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
+      '<thead><tr><th colspan="8" class="sheet-id">'+esc(k.name)+' &nbsp; · &nbsp; '+fmtDate(k.startDate)+' &nbsp; · &nbsp; '+info.count+' installments'+'</th></tr><tr><th>No.</th><th>Due date</th><th class="r">EMI</th><th>Actual paid date</th><th class="r">'+(borrowed?'Paid':'Received')+
       '</th><th>Payment mode</th><th class="r">Unpaid</th><th>Status</th></tr></thead><tbody>'+rows.join('')+
-      '<tr class="grand"><td colspan="2">Total</td><td class="r">'+m(info.total)+'</td><td></td><td class="r">'+m(info.paid)+
-      '</td><td></td><td class="r">'+m(info.remaining)+'</td><td>'+info.count+' EMIs</td></tr></tbody></table>'+
-      (k.closure?'<p>EMI rows show payments before foreclosure. Closed rows carry no further dues. The final receipt is shown separately.</p>':'<p>Unpaid amounts include future installments. '+(isK?'Interest is recognized proportionally as payments are received.':'Payments reduce principal first. Only the excess is counted as interest.')+'</p>')+penaltyStatement(k,info.remaining)+'</article>';
+      '</tbody></table>'+penaltyStatement(k)+'</article>';
   }
   function khataStatement(k, s) {
     if(scheduledType(k.type) && hasEmiPlan(k))return repaymentStatement(k,s);
@@ -2832,7 +2843,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     }).join('');
     return '<div class="stmt"><div class="sh"><div><h1>' + esc(db.settings.business || 'ByajKhata') + '</h1>' +
       '<div style="font-size:10px;color:#555">' + esc(t('statement_for')) + '</div></div>' +
-      '<div style="text-align:right;font-size:10px">' + esc(t('generated_on')) + ': ' + fmtDate(todayISO()) + '</div></div>' +
+      '</div>' +
       '<div class="meta"><div><b>' + esc(t('name')) + ':</b> ' + esc(k.name) + '</div>' +
       (k.phone ? '<div><b>' + esc(t('phone_plain')) + ':</b> ' + esc(k.phone) + '</div>' : '') +
       '<div><b>' + esc(t('khata_types')) + ':</b> ' + esc(typeLabel(k.type)) + (num(k.rate) ? ' (' + esc(rateLabel(k)) + ')' : '') + '</div>' +
@@ -2844,10 +2855,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="tot"><div>' + esc(t('principal')) + ': <b>' + money(s.principal) + '</b></div>' +
       (k.type === 'none' ? '' : '<div>' + esc(t('interest')) + ': <b>' + money(s.interest) + '</b></div>') +
       '<div>' + esc(Math.abs(s.net) < 0.005 ? t('settled_tab') : s.net > 0 ? t('youll_get') : t('youll_give')) + ': <b>' + money(Math.abs(s.net)) + '</b></div></div>' +
-      (tt.penaltyDue||tt.penaltyPaid?'<p>Due penalty <b>'+money(tt.penaltyDue)+'</b> · Penalty recovered <b>'+money(tt.penaltyPaid)+'</b></p>':'')+
-      (db.khatas.some(k=>k.type==='kandhi')?'<p>Kandhi file charges <b>'+money(tt.fees)+'</b> · Kandhi interest <b>'+money(tt.kandhiInterest)+'</b> · Kandhi income <b>'+money(tt.kandhiIncome)+'</b></p>':'')+
-      '<p>For installment accounts, principal is the unpaid principal and interest is the amount already recovered or paid. The balance includes all unpaid installments.</p>'+
-      '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
+      '</div>';
   }
 
   function allStatement() {
@@ -2872,10 +2880,26 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="foot">ByajKhata web \u00B7 ' + fmtDate(todayISO()) + '</div></div>';
   }
 
-  function doPrint(html) {
-    var root = $('#print-root');
-    root.innerHTML = html;
-    setTimeout(function () { window.print(); }, 60);
+  function doPrint(html,customer=false) {
+    const root=$('#print-root');
+    root.className=customer?'customer-copy':'';
+    root.innerHTML=html;
+    const style=document.createElement('style');
+    if(customer){
+      style.media='print';
+      style.textContent='@page{margin:0;size:A4 portrait}';
+      document.head.appendChild(style);
+    }
+    function finish(){
+      window.removeEventListener('afterprint',finish);
+      style.remove();
+      if(root.innerHTML){root.replaceChildren();root.className='';}
+    }
+    window.addEventListener('afterprint',finish);
+    setTimeout(function(){
+      if(!root.innerHTML||db.settings.pin&&!state.unlocked){finish();return;}
+      try{window.print();}catch(err){finish();toast('Print unavailable. Please try again.');}
+    },60);
   }
 
   function downloadFile(name, text, type) {
@@ -3422,7 +3446,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       state.sheet = null; state.reminderFor = null; renderModal(); return;
     }
     if(a==='print'&&k&&review(k))return toast('Review and save this old plan in Edit before printing.');
-    if (a === 'print' && k) { state.sheet = null; renderModal(); doPrint(khataStatement(k, computeKhata(k))); return; }
+    if (a === 'print' && k) { state.sheet = null; renderModal(); doPrint(khataStatement(k, computeKhata(k)),true); return; }
     if(a==='more-emi'&&k&&!k.closure){
       const count=$$('#emi-rows [data-emi-row]').length,rows=pendingEmis(k,count+101).slice(count);
       act.insertAdjacentHTML('beforebegin',rows.slice(0,100).map(x=>emiRowHTML(x,x.amt)).join(''));
