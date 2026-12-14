@@ -875,6 +875,37 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
  .customer-copy .payline{display:block}
  .customer-copy .payline+.payline{border-top:1px solid #dee8eb;margin-top:3px;padding-top:3px}
 }
+.contact-form,.scheduled-label{display:none}
+#khata-form:is([data-type=installment],[data-type=kandhi]) .scheduled-label{display:inline}
+#khata-form:is([data-type=installment],[data-type=kandhi]) .basic-label{display:none}
+#khata-form:is([data-type=installment],[data-type=kandhi]) .contact-form,.guarantor-box,.contact-pair{display:grid;gap:13px;min-width:0}
+.contact-form .field{min-width:0;margin:0}
+.contact-form textarea.input{resize:vertical;height:auto;min-height:58px}
+.guarantor-box{padding:14px;border:1px solid #cde4e0;border-radius:14px;background:#f4faf9}
+.contact-title{font-size:14px;font-weight:750;color:#05665f;display:flex;align-items:center;justify-content:space-between}
+.guarantor-box small{font-size:11px;color:#516b75;font-weight:500}
+@media(min-width:580px){.contact-pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.contact-summary{min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.contact-summary.card{margin-top:12px;font-size:13px}
+.contact-line{white-space:pre-line;margin-top:2px}
+.contact-line em,.contact-guarantor strong{font-style:normal;font-size:.9em;color:#506a7d;font-weight:600;margin-right:5px}
+.contact-guarantor strong{display:block;letter-spacing:.1em;text-transform:uppercase;color:#007366}
+.contact-summary.card .contact-guarantor:not(:first-child){border-top:1px solid #dce9eb;padding-top:9px;margin-top:9px}
+@media print{
+ .customer-copy .cs-id{align-items:flex-start;margin:11px 0}
+ .customer-copy .cs-dates{flex:none;white-space:nowrap}
+ .customer-copy .contact-summary{display:flex;flex:1;gap:12px;font-size:10.5px}
+ .customer-copy .contact-summary>div{min-width:0;flex:1}
+ .customer-copy .contact-guarantor{border-left:1px solid #cddfe2;padding-left:12px}
+ .customer-copy .contact-guarantor b{font-size:12px}
+ .customer-copy .emi-print td{overflow-wrap:anywhere}
+ .customer-copy .emi-print td.joined{position:relative;background:#e3f6f1!important;color:#006155;text-align:center;padding:6px 3px 6px 19px;vertical-align:middle}
+ .joined i{position:absolute;top:8%;bottom:8%;left:2px;width:6px;border:1.5px solid #008676;border-left:none;border-radius:0 3px 3px 0}
+ .joined i:before,.joined i:after{content:"";position:absolute;top:50%;left:5px;width:9px;border-top:1.5px solid #008676}
+ .joined i:after{left:8px;width:5px;height:5px;border-right:1.5px solid #008676;transform:translateY(-42%) rotate(45deg)}
+ .customer-copy .joined b{font-size:13px;line-height:1.25}
+ .customer-copy .joined small{display:block;font-size:9.4px;color:#245e60;margin-top:2px}
+}
 </style>
 </head>
 <body>
@@ -891,7 +922,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1173,6 +1204,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     unique(data.khatas);
     for(const k of data.khatas){
       check(typeof k.name==='string'&&['none','simple','compound','installment','kandhi'].includes(k.type)&&Array.isArray(k.txns));
+      for(const key of ['secondaryPhone','address','guarantorName','guarantorPhone','guarantorSecondaryPhone','guarantorAddress'])check(k[key]==null||typeof k[key]==='string');
       check(!k.startDate||validDate(k.startDate));
       k.reminders=k.reminders||[];check(Array.isArray(k.reminders));checkPenalties(k,check,unique);unique(k.reminders);unique(k.txns);
       for(const r of k.reminders)check(validDate(r.date));
@@ -1822,7 +1854,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     function sumOf(k) { return memo[k.id] || (memo[k.id] = withPenalty(k)); }
     var list = db.khatas.filter(function (k) {
       if(state.product&&state.product!==k.type)return false;
-      if(q && !q.split(/\s+/).every(token=>(k.name+' '+(k.phone||'')).toLowerCase().includes(token)))return false;
+      if(q && !q.split(/\s+/).every(token=>[k.name,k.phone,k.secondaryPhone,k.guarantorName,k.guarantorPhone,k.guarantorSecondaryPhone].join(' ').toLowerCase().includes(token)))return false;
       var st = statusOf(sumOf(k));
       if (state.filter === 'get') return st === 'get';
       if (state.filter === 'give') return st === 'give';
@@ -2003,6 +2035,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         icon('phone', 17) + '<span class="small">' + esc(k.phone) + '</span>' +
         '<span class="spacer"></span><a class="link small" href="tel:' + esc(phone) + '">' + esc(t('call')) + '</a></div>' : '') +
 
+      (scheduledType(k.type)?contactSummary(k,false):'')+
       (k.closure?'':instCard) + remCard +
 
       '</aside><div class="movements"><div class="h2">' + esc(t('transactions')) + '</div>' +
@@ -2031,6 +2064,31 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     }
     $$('.ordinary-only input,.ordinary-only select',form).forEach(el=>el.disabled=form.dataset.type!=='installment');
     $$('.kandhi-only input,.kandhi-only select',form).forEach(el=>el.disabled=!isK);
+  }
+  function contactFields(d){
+    const field=(key,title,kind='tel')=>{
+      const attrs=' class="input" name="'+key+'" id="client-'+key+'"';
+      return '<div class="field"><label for="client-'+key+'">'+title+'</label>'+
+        (kind==='address'?'<textarea'+attrs+' rows="2" maxlength="400">'+esc(d[key])+'</textarea>':
+        '<input'+attrs+' type="'+kind+'" maxlength="'+(kind==='tel'?20:80)+'" value="'+esc(d[key])+'">')+'</div>';
+    };
+    return '<section class="contact-form">'+field('secondaryPhone','Secondary mobile (optional)')+field('address','Address (optional)','address')+
+      '<div class="guarantor-box"><div class="contact-title">Guarantor <small>Optional</small></div>'+
+      field('guarantorName','Full name','text')+'<div class="contact-pair">'+field('guarantorPhone','Primary mobile')+field('guarantorSecondaryPhone','Secondary mobile')+'</div>'+
+      field('guarantorAddress','Address','address')+'<small>Enter the guarantor’s name to include their details on the statement.</small></div></section>';
+  }
+  function contactSummary(k,print){
+    const line=(key,title)=>{
+      const v=String(k[key]||'').trim();
+      if(!v)return '';
+      const tel=key.toLowerCase().includes('phone')&&v.replace(/[^+0-9]/g,'');
+      return '<div class="contact-line"><em>'+title+'</em> '+(!print&&tel?'<a href="tel:'+tel+'">'+esc(v)+'</a>':esc(v))+'</div>';
+    };
+    const client=(print?'<b>'+esc(k.name)+'</b>'+line('phone','Primary'):'')+line('secondaryPhone','Secondary')+line('address','Address');
+    const name=String(k.guarantorName||'').trim();
+    const g=(name?'<b>'+esc(name)+'</b>':'')+line('guarantorPhone','Primary')+line('guarantorSecondaryPhone','Secondary')+line('guarantorAddress','Address');
+    const guarantor=(print?name:g)?'<div class="contact-guarantor"><strong>Guarantor</strong>'+g+'</div>':'';
+    return client||guarantor?'<div class="contact-summary'+(print?'':' card')+'">'+(client?'<div>'+client+'</div>':'')+guarantor+'</div>':'';
   }
   function khataFormView(id) {
     var k = id ? db.khatas.filter(function (x) { return x.id === id; })[0] : null;
@@ -2073,8 +2131,8 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 
       '<div class="field"><label>' + esc(t('khata_name')) + '</label>' +
       '<input class="input" name="name" required maxlength="40" placeholder="' + esc(t('khata_name')) + '" value="' + esc(d.name) + '" /></div>' +
-      '<div class="field"><label>' + esc(t('phone')) + '</label>' +
-      '<input class="input" name="phone" type="tel" inputmode="tel" maxlength="14" placeholder="98765 43210" value="' + esc(d.phone) + '" /></div>' +
+      '<div class="field"><label for="primary-phone"><span class="basic-label">' + esc(t('phone')) + '</span><span class="scheduled-label">Primary mobile (optional)</span></label>' +
+      '<input class="input" id="primary-phone" name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="98765 43210" value="' + esc(d.phone) + '" /></div>' + contactFields(d) +
 
       '<div class="field terms-interest" style="display:' + (showInterest ? 'block' : 'none') + '">' +
       '<label>' + esc(t('rate')) + '</label><div class="row-2">' +
@@ -2222,12 +2280,50 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     }
     return runs.map(v=>'#'+v.start+(v.start===v.end?'':'–'+v.end)+' · '+money(v.part/100)+(v.end===v.start?'':' each')).join('  /  ');
   }
-  function lumpRegister(receipts){
-    if(!receipts.length)return '';
-    return '<h3 class="ls-heading">Lump sum payments</h3><p>These receipts are already included in the EMI schedule above.</p>'+
-      '<table class="ls-table"><colgroup><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:23%"><col style="width:37%"></colgroup>'+
-      '<thead><tr><th>Receipt</th><th>Paid on</th><th class="r">Amount</th><th>Payment mode</th><th>Applied to EMIs</th></tr></thead><tbody>'+
-      receipts.map(x=>'<tr><td>'+lumpRef(x)+'</td><td>'+fmtDate(x.date)+'</td><td class="r"><b>'+esc(money(x.amount))+'</b></td><td>'+esc(modeText(x))+'</td><td>'+esc(lumpBreakdown(x))+'</td></tr>').join('')+'</tbody></table>';
+  // Preserve the ledger's exact paise allocations. Only group adjacent pieces of the same receipt.
+  function receiptRows(k,info,now){
+    const html=[],seen=new Map(),moneyCell=v=>esc(money(v));
+    let block=[];
+    function flush(){
+      if(!block.length)return;
+      html.push('<tbody class="receipt-block">');
+      let stop=0;
+      block.forEach(({n,e,piece,index,size,status},i)=>{
+        const x=piece?.x, span=' rowspan="'+size+'"';
+        let cells=index?'':'<td'+span+'>'+n+'</td><td'+span+'>'+fmtDate(e.due)+'</td><td class="r"'+span+'>'+moneyCell(e.value)+'</td>';
+        cells+='<td>'+(x?fmtDate(x.date):'—')+'</td><td class="r">'+(x?moneyCell(piece.part/100):'—')+'</td>';
+        if(i>=stop){
+          if(x?.lumpNo){
+            stop=i+1;
+            while(stop<block.length&&block[stop].piece?.x===x)stop++;
+            const count=stop-i, rs=' rowspan="'+count+'"', first=seen.get(x);
+            if(!first)seen.set(x,n);
+            cells+='<td class="joined"'+rs+'><i aria-hidden="true"></i><b>'+(first?'From EMI #'+first:moneyCell(x.amount))+'</b>'+
+              '<small>'+fmtDate(x.date)+'</small>'+(count>1?'<small>EMIs '+n+'–'+block[stop-1].n+'</small>':'')+'</td>'+
+              '<td'+rs+'>'+(first?'See EMI #'+first:x.mode==='mixed'?modeCell(x):esc(shortMode(x.mode)))+'</td>';
+          }else{
+            cells+='<td></td><td>'+(x?(x.mode==='mixed'?modeCell(x):esc(x.mode?shortMode(x.mode):x.note==='Settlement'?'Settlement':'—')):'—')+'</td>';
+          }
+        }
+        if(!index)cells+='<td'+span+' class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+
+          (!k.closure&&e.paid&&e.amt?'<small class="ls-balance-print">'+moneyCell(e.amt)+' left</small>':'')+'</td>';
+        html.push('<tr'+(index?'':' data-installment="'+n+'"')+'>'+cells+'</tr>');
+      });
+      html.push('</tbody>');block=[];
+    }
+    for(let n=1;n<=info.count;n++){
+      const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
+      const last=parts.at(-1)?.x.date||'', head=parts[0]?.x;
+      if(!head?.lumpNo||head!==block.at(-1)?.piece?.x||block.length+parts.length>14)flush();
+      const status=receiptStatus(k,e,last,now);
+      if(!parts.length)parts.push(null);
+      parts.forEach((piece,index)=>block.push({n,e,piece,index,size:parts.length,status}));
+    }
+    flush();return html.join('');
+  }
+  function receiptStatus(k,e,last,now){
+    return k.closure&&e.amt?(e.paid?'Partial · Closed':'Closed'):!e.amt?(last>e.due?'Paid late':last<e.due?'Paid early':'Paid'):
+      (e.paid?'Partial · ':'')+(e.due<now?'Overdue':e.due===now?'Due today':'Upcoming');
   }
   function buildRange(k,from,to,paidDate,info=installmentInfo(k)){
     const r={from,to,paidDate,items:[],amount:0,skipped:0,partial:0,advance:0,error:'',remaining:info.remaining};
@@ -2911,32 +3007,18 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const freq=freqName(k.installments);
     const metric=(label,value)=>'<div><span>'+label+'</span><b>'+esc(value)+'</b></div>';
     const m=v=>esc(money(v));
-    const receipts=k.txns.filter(x=>x.lumpNo&&x.date<=now).sort((a,b)=>a.date.localeCompare(b.date)||a.lumpNo-b.lumpNo);
-    const hasLump=receipts.length>0;
+    const hasLump=k.txns.some(x=>x.lumpNo&&x.date<=now);
     const isK=k.type==='kandhi', rows=[];
-    for(let n=1;n<=info.count;n++){
+    if(hasLump)rows.push(receiptRows(k,info,now));
+    else for(let n=1;n<=info.count;n++){
       const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
-      const last=parts.length?parts[parts.length-1].x.date:'';
-      const status=k.closure&&e.amt?(e.paid?'Partial · Closed':'Closed'):!e.amt?(last>e.due?'Paid late':last<e.due?'Paid early':'Paid'):
-        (e.paid?'Partial':'')+(e.paid?' · ':'')+(e.due<now?'Overdue':e.due===now?'Due today':'Upcoming');
+      const status=receiptStatus(k,e,parts.at(-1)?.x.date||'',now);
       const lines=fn=>parts.map(piece=>'<span class="payline">'+fn(piece)+'</span>').join('')||'—';
       const mode=({x})=>esc(x.mode==='mixed'?mixedKeys(x).map(shortMode).join(' + ')||'Mixed':
         x.mode?shortMode(x.mode):x.note==='Settlement'?'Settlement':'—');
-      if(hasLump&&parts.length>1){
-        const span=' rowspan="'+parts.length+'"';
-        const stateCell='<td'+span+' class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+
-          (!k.closure&&e.amt?'<small class="ls-balance-print">'+m(e.amt)+' left</small>':'')+'</td>';
-        rows.push('<tbody class="ls-group">'+parts.map((piece,index)=>{
-          const x=piece.x;
-          return (index?'<tr>':'<tr data-installment="'+n+'"><td'+span+'>'+n+'</td><td'+span+'>'+fmtDate(e.due)+'</td><td class="r"'+span+'>'+m(e.value)+'</td>')+
-            '<td>'+fmtDate(x.date)+'</td><td class="r">'+m(piece.part/100)+'</td><td class="ls-ref">'+(x.lumpNo?lumpRef(x):'—')+'</td><td>'+mode(piece)+'</td>'+(index?'':stateCell)+'</tr>';
-        }).join('')+'</tbody>');
-        continue;
-      }
       rows.push('<tbody><tr data-installment="'+n+'"><td>'+n+'</td><td>'+fmtDate(e.due)+'</td>'+
         '<td class="r">'+m(e.value)+'</td><td>'+lines(({x})=>fmtDate(x.date))+'</td>'+
         '<td class="r">'+lines(({part})=>m(part/100))+'</td>'+
-        (hasLump?'<td class="ls-ref">'+lines(({x})=>x.lumpNo?lumpRef(x):'—')+'</td>':'')+
         '<td>'+lines(mode)+'</td><td class="'+(k.closure||!e.amt?'done':e.due<now?'late':'')+'">'+status+
         (!k.closure&&e.paid&&e.amt?'<small class="ls-balance-print">'+m(e.amt)+' left</small>':'')+'</td></tr></tbody>');
     }
@@ -2945,16 +3027,16 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       (c.mode?' · '+esc(modeText(c)):'')+'</p><p>Interest waived '+m(c.interestWaived)+(c.penaltyWaived?' · Penalty waived '+m(c.penaltyWaived):'')+'</p></div>':'';
     return '<article class="stmt repayment"><div class="cs-top"><header class="cs-header"><div><h1>'+esc(db.settings.business||'ByajKhata')+
       '</h1><small>'+(isK?'Kandhi':'Installment')+' statement</small></div><span class="cs-type">'+(borrowed?'Borrowing account':'Loan account')+'</span></header>'+
-      '<div class="cs-id"><span><b>'+esc(k.name)+'</b>'+(k.phone?' &nbsp; · &nbsp; '+esc(k.phone):'')+'</span>'+
+      '<div class="cs-id">'+contactSummary(k,true)+
       '<span class="cs-dates"><time><i>Start</i>'+fmtDate(k.startDate)+'</time><time><i>End</i>'+fmtDate(info.row(info.count).due)+'</time><span class="cs-term">'+esc(freq)+'<br>'+info.count+' installments</span></span></div>'+
       '<div class="cs-money">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Total repaid':'Total collected',money(s.repaid))+'</div>'+
       (k.penalties?.length?'<small>Penalties are shown separately below.</small>':'')+closed+
       '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(k.closure?0:info.count-info.paidCount)+' remaining</b>'+
       '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span></div></div>'+
-      '<table class="emi-print"><colgroup>'+(hasLump?[5,13,9,14,10,11,19,19]:[5,14,10,15,12,24,20]).map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
+      '<table class="emi-print"><colgroup>'+(hasLump?[5,12,9,13,10,18,17,16]:[5,14,10,15,12,24,20]).map(v=>'<col style="width:'+v+'%">').join('')+'</colgroup>'+
       '<thead><tr><th>No.</th><th>Due date</th><th class="r">EMI</th><th>Actual paid date</th><th class="r">'+(borrowed?'Paid':'Received')+'</th>'+
       (hasLump?'<th>Lump sum</th>':'')+'<th>Payment mode</th><th>Status</th></tr></thead>'+rows.join('')+
-      '</table>'+lumpRegister(receipts)+penaltyStatement(k)+'</article>';
+      '</table>'+penaltyStatement(k)+'</article>';
   }
   function khataStatement(k, s) {
     if(scheduledType(k.type) && hasEmiPlan(k))return repaymentStatement(k,s);
@@ -3853,6 +3935,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       }
       k.name = name;
       k.phone = String(fd.get('phone') || '').trim();
+      if(scheduledType(type))for(const key of ['secondaryPhone','address','guarantorName','guarantorPhone','guarantorSecondaryPhone','guarantorAddress']) k[key]=String(fd.get(key)||'').trim();
       k.type = type;
       k.startDate = String(fd.get('startDate') || todayISO());
       k.rate = (type === 'none' || scheduledType(type)) ? 0 : num(fd.get('rate'));
