@@ -900,7 +900,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
  .customer-copy .contact-guarantor b{font-size:12px}
  .customer-copy .emi-print td{overflow-wrap:anywhere}
  .customer-copy .emi-print td.joined{position:relative;background:#e3f6f1!important;color:#006155;text-align:center;padding:6px 3px 6px 19px;vertical-align:middle}
- .joined i{position:absolute;top:8%;bottom:8%;left:2px;width:6px;border:1.5px solid #008676;border-left:none;border-radius:0 3px 3px 0}
+ .joined i{position:absolute;top:5px;bottom:5px;left:2px;width:6px;border:1.5px solid #008676;border-left:none;border-radius:0 3px 3px 0}
  .joined i:before,.joined i:after{content:"";position:absolute;top:50%;left:5px;width:9px;border-top:1.5px solid #008676}
  .joined i:after{left:8px;width:5px;height:5px;border-right:1.5px solid #008676;transform:translateY(-42%) rotate(45deg)}
  .customer-copy .joined b{font-size:13px;line-height:1.25}
@@ -982,6 +982,13 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 #fc-period{white-space:pre-line;line-height:1.8;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;border-left:4px solid #098676}
 #fc-period::first-line{font-size:15px;color:#103954;font-weight:750}
 .fc-review{padding:12px 14px;background:#fff6e6;border:1px solid #ebd3aa;color:#794010;line-height:1.5;border-radius:12px;font-size:13px}
+@media print{
+ .customer-copy .emi-print tbody.long-receipt{break-inside:auto;page-break-inside:auto}
+ .customer-copy .emi-print td.same-receipt{background:#e3f6f1!important;text-align:center;color:#006155;font-size:9.4px}
+ .customer-copy .emi-print td[data-long]{vertical-align:top!important;padding-top:15px}
+ .customer-copy .emi-print td.joined[data-long]{border-left:2px solid #008676}
+ .customer-copy .joined[data-long] i{top:15px;height:16px;bottom:auto;border:0;left:-5px}
+}
 </style>
 </head>
 <body>
@@ -998,7 +1005,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.5.1';
+  var VERSION = '2.5.2';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -2347,12 +2354,21 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     return runs.map(v=>'#'+v.start+(v.start===v.end?'':'–'+v.end)+' · '+money(v.part/100)+(v.end===v.start?'':' each')).join('  /  ');
   }
   // Preserve the ledger's exact paise allocations. Only group adjacent pieces of the same receipt.
+  function markedEmis(x){
+    const runs=[];
+    for(const [n] of x.emiAllocations){
+      const last=runs.at(-1);
+      if(last&&last.end+1===n)last.end=n;
+      else runs.push({start:n,end:n});
+    }
+    return runs.map(r=>r.start===r.end?r.start:r.start+'–'+r.end).join(', ');
+  }
   function receiptRows(k,info,now){
     const html=[],seen=new Map(),moneyCell=v=>esc(money(v));
     let block=[];
     function flush(){
       if(!block.length)return;
-      html.push('<tbody class="receipt-block">');
+      html.push('<tbody class="receipt-block'+(block.length>32?' long-receipt':'')+'">');
       let stop=0;
       block.forEach(({n,e,piece,index,size,status},i)=>{
         const x=piece?.x, span=' rowspan="'+size+'"';
@@ -2363,10 +2379,15 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
             stop=i+1;
             while(stop<block.length&&block[stop].piece?.x===x)stop++;
             const count=stop-i, rs=' rowspan="'+count+'"', first=seen.get(x);
-            if(!first)seen.set(x,n);
-            cells+='<td class="joined"'+rs+'><i aria-hidden="true"></i><b>'+(first?'From EMI #'+first:moneyCell(x.amount))+'</b>'+
-              '<small>'+fmtDate(x.date)+'</small>'+(count>1?'<small>EMIs '+n+'–'+block[stop-1].n+'</small>':'')+'</td>'+
-              '<td'+rs+'>'+(first?'See EMI #'+first:x.mode==='mixed'?modeCell(x):esc(shortMode(x.mode)))+'</td>';
+            // A pre-paid gap must not be credited to this payment. The full list is on the first mark.
+            if(first){
+              cells+='<td class="same-receipt"'+rs+'>Same payment · #'+first+'</td><td'+rs+'>'+esc(shortMode(x.mode))+'</td>';
+            }else{
+              seen.set(x,n);
+              cells+='<td class="joined"'+rs+(count>32?' data-long="true"':'')+'><i aria-hidden="true"></i><b>'+moneyCell(x.amount)+'</b>'+
+                '<small>'+fmtDate(x.date)+'</small>'+(x.emiAllocations.length>1?'<small>EMIs '+markedEmis(x)+'</small>':'')+'</td>'+
+                '<td'+rs+(count>32?' data-long="true"':'')+'>'+(x.mode==='mixed'?modeCell(x):esc(shortMode(x.mode)))+'</td>';
+            }
           }else{
             cells+='<td></td><td>'+(x?(x.mode==='mixed'?modeCell(x):esc(x.mode?shortMode(x.mode):x.note==='Settlement'?'Settlement':'—')):'—')+'</td>';
           }
@@ -2380,7 +2401,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     for(let n=1;n<=info.count;n++){
       const e=info.row(n), parts=e.parts.slice().sort((a,b)=>a.x.date.localeCompare(b.x.date));
       const last=parts.at(-1)?.x.date||'', head=parts[0]?.x;
-      if(!head?.lumpNo||head!==block.at(-1)?.piece?.x||block.length+parts.length>14)flush();
+      if(!head?.lumpNo||head!==block.at(-1)?.piece?.x)flush();
       const status=receiptStatus(k,e,last,now);
       if(!parts.length)parts.push(null);
       parts.forEach((piece,index)=>block.push({n,e,piece,index,size:parts.length,status}));
