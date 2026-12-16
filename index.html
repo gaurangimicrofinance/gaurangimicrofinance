@@ -906,6 +906,32 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
  .customer-copy .joined b{font-size:13px;line-height:1.25}
  .customer-copy .joined small{display:block;font-size:9.4px;color:#245e60;margin-top:2px}
 }
+@media screen{
+.accounts .page-head,.board .dhead{gap:9px}
+.accounts .page-head{flex-wrap:wrap}
+.board .dhead>div:first-child{flex:1}
+.board .dhead .privacy-control,.accounts .privacy-control{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;flex:none;padding:0;background:white;color:#185962;border:1px solid #d2e1e5;border-radius:12px;box-shadow:none}
+.accounts .privacy-control{margin-left:auto}
+.accounts .new-k{margin-left:0}
+.accounts .ledger-tools{margin-top:0}
+.board .schedule-grid .dmetric[data-nav$="/due"]{background:#e4f6f1;border-color:#a8dace;color:#005e57}
+.board .schedule-grid .dmetric[data-nav$="/late"] b{color:#a24514}
+.board .dmetric{min-width:0;overflow-wrap:anywhere}
+.due-panel{margin-top:12px;padding:0 15px 8px;background:white;border-radius:15px;border:1px solid #d8e5ea;box-shadow:var(--shadow)}
+.due-title,.due-title button,.due-preview button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.due-title{font-size:14px;padding:3px 0;border-bottom:1px solid #e3ecf0}
+.due-title button{font-size:12px;font-weight:650;color:#00685e;min-height:40px;gap:3px}
+.due-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:7px}
+.due-preview button{min-width:0;text-align:left;padding:10px;border-radius:10px;background:#f5f9fa;color:#15374b;font-size:14px}
+.due-preview button:hover,.accounts .privacy-control:hover,.board .dhead .privacy-control:hover{background:#e6f6f2}
+.due-preview button span{min-width:0;overflow-wrap:anywhere}
+.due-preview button span+span{text-align:right;margin-left:auto}
+.due-preview button small{display:block;font-size:11px;color:#526c80;margin-top:4px}
+.due-preview svg{flex:none;color:#347e75}
+.board button:focus-visible,.accounts button:focus-visible{outline:2px solid #139683;outline-offset:2px}
+@media(max-width:1199px){.due-preview{grid-template-columns:1fr;gap:4px}.due-preview button{padding:8px 10px}}
+@media(max-width:739px){.board .dhead{flex-wrap:wrap}.board .dhead>div:first-child{flex-basis:45%}.board .dhead small{display:none}.board .dtools{flex-wrap:wrap}.board .dtools span{flex:1;min-width:100px}.due-panel{padding:0 9px 7px}.due-title{padding-left:5px}.accounts .count-label{margin-left:0}.accounts .ledger-tools{gap:7px}}
+}
 </style>
 </head>
 <body>
@@ -922,7 +948,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.3.0';
+  var VERSION = '2.4.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1847,18 +1873,15 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const day=todayISO();
     if(!ledgerCache||ledgerCache.day!==day||ledgerCache.raw!==stored||ledgerCache.book!==db||ledgerCache.list!==db.khatas||ledgerCache.count!==db.khatas.length){
       const memo=Object.create(null);
-      ledgerCache={day,raw:stored,book:db,list:db.khatas,count:db.khatas.length,memo,tt:totals(day,memo)};
+      ledgerCache={day,raw:stored,book:db,list:db.khatas,count:db.khatas.length,memo};
     }
-    const {memo,tt}=ledgerCache;
+    const {memo}=ledgerCache;
     var q = state.query.trim().toLowerCase();
     function sumOf(k) { return memo[k.id] || (memo[k.id] = withPenalty(k)); }
     var list = db.khatas.filter(function (k) {
       if(state.product&&state.product!==k.type)return false;
       if(q && !q.split(/\s+/).every(token=>[k.name,k.phone,k.secondaryPhone,k.guarantorName,k.guarantorPhone,k.guarantorSecondaryPhone].join(' ').toLowerCase().includes(token)))return false;
-      var st = statusOf(sumOf(k));
-      if (state.filter === 'get') return st === 'get';
-      if (state.filter === 'give') return st === 'give';
-      if (state.filter === 'settled') return st === 'settled';
+      if (state.filter === 'settled') return statusOf(sumOf(k)) === 'settled';
       return true;
     }).sort(function (a, b) {
       if (state.sort === 'name') return a.name.localeCompare(b.name);
@@ -1868,8 +1891,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     });
 
     var chips = [
-      { k: 'all', l: t('all') }, { k: 'get', l: t('get_tab') },
-      { k: 'give', l: t('give_tab') }, { k: 'settled', l: t('settled_tab') }
+      { k: 'all', l: t('all') }, { k: 'settled', l: t('settled_tab') }
     ];
 
     var body = '';
@@ -1886,15 +1908,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         (list.length>limit?'<button class="btn block soft" data-action="more-accounts">Show more ('+limit+' of '+list.length+')</button>':'');
     }
 
-    return topbar() + '<main class="accounts"><div class="page-head"><h1>'+esc(t('khatas'))+'</h1><span class="count-label">'+list.length+' / '+db.khatas.length+'</span><button class="btn primary new-k" data-nav="#/add">'+icon('plus',18)+esc(t('add_khata'))+'</button></div>' +
-      '<section class="hero">' +
-      '<div class="hero-top"><span>' + esc(t('net_balance')) + '</span>' +
-      '<button data-action="toggle-hide" aria-label="hide amounts">' + icon(db.settings.hide ? 'eyeoff' : 'eye', 19) + '</button></div>' +
-      '<div class="hero-net">' + (db.settings.hide ? '\u2022\u2022\u2022\u2022\u2022\u2022' : money(tt.net, false)) + '</div>' +
-      '<div class="hero-split">' +
-      '<div><span><b class="up">\u2191</b> ' + esc(t('youll_get')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022\u2022' : money(tt.get)) + '</b></div>' +
-      '<div><span><b class="down">\u2193</b> ' + esc(t('youll_give')) + '</span><b>' + (db.settings.hide ? '\u2022\u2022\u2022\u2022' : money(tt.give)) + '</b></div>' +
-      '</div></section>' +
+    return topbar() + '<main class="accounts"><div class="page-head"><h1>'+esc(t('khatas'))+'</h1><span class="count-label">'+list.length+' / '+db.khatas.length+'</span>'+visibilityButton()+'<button class="btn primary new-k" data-nav="#/add">'+icon('plus',18)+esc(t('add_khata'))+'</button></div>' +
       '<div class="ledger-tools"><div class="searchbar">' + icon('search', 18) +
         '<input id="q" aria-label="Search by name or phone" placeholder="' + esc(t('search')) + '" value="' + esc(state.query) + '" autocomplete="off" />' +
         '<button type="button" class="icon-btn" aria-label="Clear search" data-action="clear-query" '+(q?'':'hidden')+'>'+icon('close',18)+'</button>'+'</div>'+
@@ -3215,7 +3229,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   function dashRows(d,key){
     const byAccount=snapshots.includes(key)||key==='income'||key==='accrual';
     const q=ds.q.trim().toLowerCase().split(/\s+/);
-    return (byAccount?d.accounts:d.events).filter(r=>r[key]&&q.every(t=>(r.k.name+' '+(r.k.phone||'')).toLowerCase().includes(t)))
+    return (byAccount?d.accounts:d.events).filter(r=>r[key]&&q.every(t=>[r.k.name,r.k.phone,r.k.secondaryPhone,r.k.guarantorName,r.k.guarantorPhone,r.k.guarantorSecondaryPhone].join(' ').toLowerCase().includes(t)))
       .sort((a,b)=>byAccount?b[key]-a[key]:(b.x.date.localeCompare(a.x.date)||a.k.name.localeCompare(b.k.name)));
   }
   function dashReport(d,key){
@@ -3229,6 +3243,24 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const names=['Account','Phone','Product',byAccount?'As of':'Date',byAccount?(['dueOn','nextWeek'].includes(key)?'EMI due date':'Next unpaid EMI'):'Payment mode',...extras.map(x=>metrics[x]),metrics[key]];
     const result=rows.map(r=>[r.k.name,r.k.phone||'',products[r.k.type],byAccount?d.to:r.x.date,byAccount?(key==='nextWeek'?r.upcomingDate:key==='dueOn'?d.to:r.next)||'':modeText(r.x)||'—',...extras.map(x=>r[x]||0),r[key]]);
     return {names,title:metrics[key],rows:result,sum:['Total','','','','',...[...extras,key].map(x=>round2(rows.reduce((t,r)=>t+(r[x]||0),0)))]};
+  }
+  function visibilityButton(){
+    const title=db.settings.hide?'Show amounts':'Hide amounts';
+    return '<button class="privacy-control" data-action="toggle-hide" title="'+title+'" aria-label="'+title+'">'+icon(db.settings.hide?'eyeoff':'eye',18)+'</button>';
+  }
+  function collectionPanel(d,card,show,hidden){
+    if(!['all','installment','kandhi'].includes(d.product))return '';
+    const current=d.to===todayISO(),due=d.accounts.filter(a=>a.due>0);
+    const count=n=>n+(n===1?' khata':' khatas');
+    const tile=(key,caption)=>card(key,(hidden?'':count(d.accounts.filter(a=>a[key]>0).length)+' · ')+caption);
+    const grid='<h2>EMI collections <small>As of '+fmtDate(d.to)+'</small></h2><div class="dgrid schedule-grid">'+
+      tile('late','Before '+fmtShort(d.to))+tile('dueOn','On '+fmtShort(d.to))+tile('due','Overdue + due on date')+
+      tile('nextWeek',fmtShort(addDays(d.to,1))+' – '+fmtShort(addDays(d.to,7)))+'</div>';
+    if(hidden||!due.length)return grid;
+    due.sort((a,b)=>a.next.localeCompare(b.next)||b.due-a.due||a.k.name.localeCompare(b.k.name));
+    return grid+'<section class="due-panel"><div class="due-title"><strong>Oldest unpaid EMIs</strong><button data-nav="#/dashboard/due">View all ('+due.length+') '+icon('chev',14)+'</button></div>'+
+      '<div class="due-preview">'+due.slice(0,3).map(a=>'<button data-nav="#/khata/'+a.k.id+'"><span><strong>'+esc(a.k.name)+'</strong><small>'+products[a.k.type]+' · '+fmtDate(a.next)+'</small></span>'+
+        '<span><b>'+show('due',a.due)+'</b><small>Due through '+(current?'today':fmtShort(d.to))+'</small></span>'+icon('chev',15)+'</button>').join('')+'</div></section>';
   }
   function dashboardView(id){
     const key=Object.hasOwn(metrics,id)?id:'';
@@ -3244,7 +3276,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const filters='<div class="dfilters"><select aria-label="Product" id="d-product">'+opts({all:'All khatas',...products},ds.product)+'</select><select aria-label="Period" id="d-period">'+opts({all:'All time',today:'Today',week:'Last 7 days',month:'This month',custom:'Custom dates'},ds.period)+'</select></div>'+
       (ds.period==='custom'?'<form id="d-dates"><label>From<input required name="dfrom" type="date" max="'+todayISO()+'" value="'+esc(ds.from)+'"></label><label>To<input required name="dto" type="date" max="'+todayISO()+'" value="'+esc(ds.to)+'"></label><button>Apply</button></form>':'');
     const head=topbar()+'<main class="board"><div class="dhead"><div><small>'+esc(db.settings.business||'Portfolio overview')+'</small><h1>'+(key?metrics[key]:'Lending dashboard')+'</h1></div>'+
-      (key?'<button data-nav="#/dashboard">← Overview</button>':'<button data-nav="#/add">'+icon('plus',16)+' Add Khata</button>')+'</div><div class="report-tools">'+filters+
+      visibilityButton()+(key?'<button data-nav="#/dashboard">← Overview</button>':'<button data-nav="#/add">'+icon('plus',16)+' Add Khata</button>')+'</div><div class="report-tools">'+filters+
       '<div class="dtools"><span>'+dashPeriod(d)+'</span><button data-dl="xlsx">'+icon('download',14)+' Excel</button><button data-dl="pdf">'+icon('download',14)+' PDF</button></div></div>';
     const end='</main>'+navBar('dashboard');
     if(key){
@@ -3282,8 +3314,8 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="dshare">'+ring+'<div><small>Outstanding by product</small><div class="dtrack">'+(hidden?'':names.map(p=>'<i class="dp-'+p+'" style="width:'+100*d.groups[p].balance/total+'%"></i>').join(''))+'</div>'+
       '<div class="dlegend">'+names.map(p=>'<button data-segment="'+p+'"><i class="dp-'+p+'"></i>'+products[p]+' '+(hidden?'':Math.round(100*d.groups[p].balance/total)+'%')+'</button>').join('')+'</div></div></div></section>'+
       (v.review?'<button class="dwarn" '+link('review')+'>'+v.review+' legacy plans excluded. Review loans →</button>':'')+
+      collectionPanel(d,card,show,hidden)+
       '<h2>Activity <small>Selected period</small></h2><div class="dgrid">'+card('disbursed','Cash issued after deductions')+card('collection','Actual receipts')+card('income','Interest, fees & received penalties')+card('issued','First loan issue per khata')+'</div>'+
-      (['all','installment','kandhi'].includes(ds.product)?'<h2>EMI collections <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid schedule-grid">'+card('late','Earlier unpaid EMIs')+card('dueOn','Unpaid on '+fmtShort(to))+card('due','Overdue + due on date')+card('nextWeek',fmtShort(addDays(to,1))+' – '+fmtShort(addDays(to,7)))+'</div>':'')+
       '<h2>Loan balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('balance','Includes interest & penalties')+card('active')+card('payable','Borrowings & advances')+'</div>'+
       '<h2>Recovery & income</h2><div class="dgrid">'+card('principal')+card('cashInterest','Part of collections')+card('fees','Kandhi · At issue')+card('accrual','Simple & compound')+'</div>'+
       '<div class="paired"><section>'+
