@@ -932,6 +932,53 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 @media(max-width:1199px){.due-preview{grid-template-columns:1fr;gap:4px}.due-preview button{padding:8px 10px}}
 @media(max-width:739px){.board .dhead{flex-wrap:wrap}.board .dhead>div:first-child{flex-basis:45%}.board .dhead small{display:none}.board .dtools{flex-wrap:wrap}.board .dtools span{flex:1;min-width:100px}.due-panel{padding:0 9px 7px}.due-title{padding-left:5px}.accounts .count-label{margin-left:0}.accounts .ledger-tools{gap:7px}}
 }
+@media screen{
+.rf-filters,.rf-flow,.rf-scroll,.rf-tile{background:#fff;border:1px solid #d8e5eb;border-radius:16px;box-shadow:var(--shadow);min-width:0}
+.rf-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;padding:17px}
+.rf label{display:grid;gap:6px;font-size:12px;color:#435f72;font-weight:650;min-width:0}
+.rf select,.rf input{width:100%;min-width:0;min-height:44px;margin:0;background:white;color:#17384c;border:1px solid #cadbe3;border-radius:10px;padding:8px;font-family:inherit;font-weight:400;font-size:14px}
+.rf select:focus,.rf input:focus{outline:2px solid #92d7cc}
+.rf-filters>div,.rf-meta,.rf-tools,.rf-flow header{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.rf-filters>div{align-self:end;justify-content:flex-start;grid-column:span 2}
+.rf-search{grid-column:span 2}
+.rf-meta{margin:17px 1px 10px;color:#4b6678;font-size:13px}
+.rf-summary{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;background:linear-gradient(112deg,#0b2d47,#006963);padding:22px 0;color:white;border-radius:18px;margin-bottom:13px;align-items:center;box-shadow:0 8px 18px #064a5114}
+.rf-summary>div{padding:6px 20px;min-width:0;overflow-wrap:anywhere}
+.rf-summary>div+div{border-left:1px solid #ffffff40}
+.rf-summary small,.rf-summary span{font-size:12px;color:#cff2ed}
+.rf-summary b,.rf-tile b{font-size:clamp(19px,1.65vw,24px);letter-spacing:-.5px;display:block;margin:6px 0;line-height:1.16}
+.rf-summary>div:first-child b{font-size:clamp(24px,2.2vw,34px)}
+.rf-tile{padding:16px;overflow-wrap:anywhere}
+.rf-tile span{font-weight:600;font-size:13px;color:#3e5a6b}
+.rf-tile small,.rf-flow small,.rf-scroll small{font-size:12px;color:#577083;font-weight:400}
+.rf-tile:nth-child(6),.board .dmetric[data-nav$="/unearned"]{background:#f1efff;border-color:#dad5f6;color:#503d90}
+.rf-tools{margin:20px 0 11px;align-items:end}
+.rf-tools label{min-width:min(100%,230px)}
+.rf-tools .dtools{margin:0;flex-wrap:wrap;flex:0 1 auto;justify-content:start}
+.rf-scroll{overflow:auto;max-height:65vh}
+.rf-scroll table{width:100%;border-collapse:separate;border-spacing:0;text-align:right;font-size:13px}
+.rf-scroll th,.rf-scroll td{padding:13px 12px;white-space:nowrap;border-bottom:1px solid #e3edf1;background:#fff}
+.rf-scroll tr:hover td{background:#f4fbfa}
+.rf-scroll th{position:sticky;top:0;z-index:2;color:#385368;background:#e9f1f5;font-size:12px}
+.rf-scroll tfoot td{position:sticky;bottom:0;background:#def5ee;color:#00584e;font-weight:700;z-index:2}
+.rf-scroll tr>:first-child{text-align:left;position:sticky;left:0;z-index:1;border-right:1px solid #e1ebef}
+.rf-scroll thead th:first-child,.rf-scroll tfoot td:first-child{z-index:3}
+.rf-scroll button{display:block;text-align:left;color:#006762;font-weight:700;max-width:220px;white-space:normal;overflow-wrap:anywhere}
+.rf-scroll small{display:block;margin-top:4px}
+.rf-flow{padding:18px;margin-top:20px}
+.rf-month{display:grid;grid-template-columns:80px 1fr 1fr;gap:18px;align-items:center;margin-top:14px;font-size:13px;overflow-wrap:anywhere}
+.rf-month span{min-width:0}
+.rf-month i{display:block;height:5px;border-radius:4px;background:#377eae;margin-top:4px}
+.rf-month span:last-child i{background:#008673}
+@media(max-width:900px){
+.rf-filters,.rf-summary,.rf .dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rf-filters,.rf-flow,.rf-tile{padding:12px;gap:10px}
+.rf-summary{padding:7px 0}.rf-summary>div{padding:11px 12px}.rf-summary>div:nth-child(3){border:0}
+.rf-scroll button{max-width:130px}.rf-scroll td,.rf-scroll th{padding:10px 8px}
+.rf-month{grid-template-columns:48px 1fr 1fr;gap:8px;font-size:12px}
+.rf .dtools{flex-wrap:wrap}.rf-tools label{width:100%}
+}
+}
 </style>
 </head>
 <body>
@@ -948,7 +995,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.4.0';
+  var VERSION = '2.5.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1043,7 +1090,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     delete_txn_q: 'Delete this entry?', settle_q: 'Settle this khata with the full balance?',
     saved: 'Saved', deleted: 'Deleted', invalid_file: 'This file is not a valid backup.',
     imported: 'Backup restored', no_data: 'No data to export', due_today: 'Due today',
-    total: 'Total', all_khatas: 'All khatas', interest_earned: 'Byaj so far',
+    total: 'Total', all_khatas: 'All khatas', interest_earned: 'Interest earned',
     per_month: 'per month', per_year: 'per year', per_day: 'per day', per_week: 'per week',
     installments: 'Installments', paid: 'Paid', remaining: 'Remaining', next_due: 'Next due',
     khata_types: 'Khata type', rate_hint: 'Example: 2 means 2% byaj', more: 'More',
@@ -2839,58 +2886,101 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   }
 
   /* ---------- reports ---------- */
-  function reportsView() {
-    var tt = totals();
-    var months = [], now = new Date();
-    for (var i = 5; i >= 0; i--) {
-      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push({ key: d.getFullYear() + '-' + pad(d.getMonth() + 1), gave: 0, got: 0 });
+  const reportDefaults=()=>({period:'all',from:'',to:'',product:'all',status:'all',q:'',view:'portfolio',sort:'balance',limit:60});
+  let rs=reportDefaults();
+  const reportStates={all:'All accounts',open:'Open loans',late:'Overdue EMIs',current:'Due on end date',settled:'Settled',closed:'Foreclosed',penalty:'Penalty due',payable:'Payables',income:'Income earned',review:'Review required'};
+  const reportSets={
+    portfolio:['Loan portfolio','gross','disbursed','collection','earned','unearned','income','balance'],
+    earnings:['Income analysis','earned','fees','penPaid','income','unearned','interestWaived'],
+    recovery:['Collection analysis','collection','principal','cashInterest','penPaid','late','dueOn','due'],
+    exposure:['Outstanding balances','capital','unearned','penDue','balance','payable','nextWeek'],
+    closure:['Foreclosures','closedLoans','principalWaived','interestWaived','penaltyWaived'],
+    funding:['Borrowings & advances','borrowed','repaid','payable']
+  };
+  function applyReport(el){
+    const period=el.period.value,from=el.from?.value??(rs.from||todayISO().slice(0,7)+'01'),to=el.to?.value??(rs.to||todayISO());
+    if(period==='custom'&&(!validDate(from)||!validDate(to)||to>todayISO()||from>to)){
+      toast('Check the start and end dates.');return false;
     }
-    db.khatas.forEach(function (k) {
-      (k.txns || []).concat(k.closure?[k.closure]:[],(k.penalties||[]).flatMap(p=>p.receipts)).forEach(function (t) {
-        var mk = monthKey(t.date);
-        var m = months.filter(function (x) { return x.key === mk; })[0];
-        if (m) { if (t.dir === 'gave') m.gave += num(t.amount); else m.got += num(t.amount); }
-      });
-    });
-    var max = 1;
-    months.forEach(function (m) { max = Math.max(max, m.gave, m.got); });
-    var bars = months.map(function (m) {
-      return '<div class="bar" title="'+esc(monthLabel(m.key)+' · '+t('you_gave')+' '+money(m.gave)+' · '+t('you_got')+' '+money(m.got))+'"><div class="bw">' +
-        '<i style="height:' + (m.gave?Math.max(2, m.gave / max * 100):0) + '%"></i>' +
-        '<i class="g" style="height:' + (m.got?Math.max(2, m.got / max * 100):0) + '%"></i>' +
-        '</div><small>' + monthLabel(m.key) + '</small></div>';
-    }).join('');
-    var rows = db.khatas.map(function (k) {
-      var s = withPenalty(k);
-      return '<tr><td>' + esc(k.name) + '</td><td>' + esc(typeShort(k.type)) + '</td><td class="r ' + (s.net > 0 ? 'green' : s.net < 0 ? 'red' : '') + '">' + money(s.net) + '</td><td class="r">' + money(s.earned??s.interest) + '</td></tr>';
-    }).join('');
-
-    return topbar() + '<main class="reports">' +
-      '<div class="page-head"><h1>' + esc(t('reports')) + '</h1></div>' +
-      '<div class="grid2">' +
-      '<div class="stat"><span>' + esc(t('youll_get')) + '</span><b class="green">' + money(tt.get) + '</b></div>' +
-      '<div class="stat"><span>' + esc(t('youll_give')) + '</span><b class="red">' + money(tt.give) + '</b></div>' +
-      '<div class="stat"><span>' + esc(t('interest_earned')) + '</span><b>' + money(tt.interest) + '</b></div>' +
-      '<div class="stat"><span>' + esc(t('total_khatas')) + '</span><b>' + db.khatas.length + '</b></div>' +
-      '</div>' +
-      (tt.penaltyDue||tt.penaltyPaid?'<p>Due penalty <b>'+money(tt.penaltyDue)+'</b> · Penalty recovered <b>'+money(tt.penaltyPaid)+'</b></p>':'')+
-      '<div class="rep-pair"><section><div class="h2">Recognized income</div><div class="card">'+closeRow('Interest',money(tt.interest))+closeRow('File charges',money(tt.fees))+closeRow('Penalty receipts',money(tt.penaltyPaid))+closeRow('Total income',money(tt.income))+'</div>'+ (db.khatas.some(k=>k.type==='kandhi')?'<div class="card" style="margin-top:12px"><div class="card-title">Kandhi income</div>'+
-        '<div class="kv"><span>File charges at disbursement</span><b>'+money(tt.fees)+'</b></div>'+
-        '<div class="kv"><span>Interest recovered</span><b>'+money(tt.kandhiInterest)+'</b></div>'+
-        '<div class="kv"><span>Penalty recovered</span><b>'+money(tt.kandhiPen)+'</b></div><div class="kv"><span>Kandhi income to date</span><b>'+money(tt.kandhiIncome)+'</b></div>'+
-        '<div class="kv"><span>All accounts · Interest + fees + penalties</span><b>'+money(tt.income)+'</b></div></div>':'')+
-      '<p class="hint">Kandhi interest is recognized with each payment. Installment income counts only interest recovered after principal. Simple and compound accounts include accrued interest. Borrowing costs are excluded from income.</p>'+
-      '</section><section><div class="h2">' + esc(t('net_flow')) + '</div>' +
-      '<div class="card"><div class="kv small"><span style="color:var(--blue)">\u25A0 ' + esc(t('you_gave')) + '</span><span style="color:#9CC3E2">\u25A0 ' + esc(t('you_got')) + '</span></div>' +
-      '<div class="bars">' + bars + '</div></div>' +
-      '</section></div><div class="h2">' + esc(t('all_khatas')) + '</div>' +
-      '<div class="card" style="padding:0;overflow:hidden"><table class="tbl"><thead><tr><th>' + esc(t('name')) + '</th><th>' + esc(t('khata_types')) + '</th><th class="r">' + esc(t('total_balance')) + '</th><th class="r">' + esc(t('interest')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<div class="btn-row"><button class="btn soft" data-action="export-csv">' + icon('download', 16) + esc(t('export_csv')) + '</button>' +
-      '<button class="btn" data-action="print-all">' + icon('print', 16) + esc(t('print_report')) + '</button></div>' +
-      '</main>' + navBar('reports');
+    Object.assign(rs,{period,from,to,product:el.product.value,status:el.status.value,sort:el.sort.value,q:el.q.value.trim(),limit:60});
+    return true;
   }
-
+  function reportData(){
+    const [from,to]=dashRange(rs),raw=dashData(from,to,rs.product,true);
+    const tokens=rs.q.toLowerCase().trim().split(/\s+/);
+    const accounts=raw.accounts.filter(a=>{
+      const k=a.k,closed=closedAt(k,to);
+      if(!tokens.every(t=>[k.name,k.phone,k.secondaryPhone,k.guarantorName,k.guarantorPhone,k.guarantorSecondaryPhone].join(' ').toLowerCase().includes(t)))return false;
+      return {all:true,open:a.active,late:a.late,current:a.dueOn,settled:!a.review&&!a.balance&&!a.payable&&!closed,closed,penalty:a.penDue,payable:a.payable,income:a.income,review:a.review}[rs.status];
+    });
+    const sort=rs.sort;
+    accounts.sort((a,b)=>(sort==='name'?0:b[sort]-a[sort])||a.k.name.localeCompare(b.k.name));
+    const ids=new Set(accounts.map(a=>a.k.id)),totals={};
+    for(const key of Object.keys(metrics))totals[key]=round2(accounts.reduce((s,a)=>s+Math.round(a[key]*100),0)/100);
+    return {from,to,accounts,totals,events:raw.events.filter(e=>ids.has(e.k.id)),product:rs.product};
+  }
+  function register(d){
+    const [title,...fields]=reportSets[rs.view];
+    return {title,names:['Account','Phone','Product',...fields.map(k=>metrics[k])],
+      rows:d.accounts.map(a=>[a.k.name,a.k.phone||'',products[a.k.type],...fields.map(k=>a[k])]),
+      sum:['Total','','',...fields.map(k=>d.totals[k])]};
+  }
+  function reportOutput(kind){
+    if(db.settings.hide&&!confirm('This report will show amounts. Continue?'))return;
+    const d=reportData(),r=kind==='full'?dashReport(d,''):register(d);
+    r.subtitle=[db.settings.business||'ByajKhata',products[d.product]||'All products',dashPeriod(d),reportStates[rs.status],rs.q,db.settings.currency==='₹'?'INR':db.settings.currency].filter(Boolean).join(' · ');
+    if(kind==='print'){
+      const tr=(a,tag)=>'<tr>'+a.map((v,i)=>'<'+tag+(i>=3?' class="r"':'')+'>'+esc(typeof v==='number'?dashMoney(reportSets[rs.view][i-2],v):v)+'</'+tag+'>').join('')+'</tr>';
+      return doPrint('<div class="stmt"><h1>'+esc(r.title)+'</h1><p>'+esc(r.subtitle)+'</p><table style="table-layout:fixed;overflow-wrap:anywhere;font-size:9px"><thead>'+tr(r.names,'th')+'</thead><tbody>'+r.rows.map(a=>tr(a,'td')).join('')+tr(r.sum,'th')+'</tbody></table></div>');
+    }
+    const pdf=kind==='pdf';
+    try{downloadFile('Lending-'+(kind==='full'?'full':rs.view)+'-'+d.to+(pdf?'.pdf':'.xlsx'),pdf?makePDF(r):makeXLSX(r),pdf?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}
+    catch(err){toast('Could not export this report. Try a shorter period.');}
+  }
+  function flowChart(d){
+    if(db.settings.hide||!d.events.length)return '';
+    const buckets=new Map(),dt=toDate(d.to);
+    dt.setDate(1);
+    for(let i=0;i<6;i++){
+      const m=monthKey(isoOf(dt));if(d.from&&m<monthKey(d.from))break;
+      buckets.set(m,[0,0]);dt.setMonth(dt.getMonth()-1);
+    }
+    for(const e of d.events){
+      const pair=buckets.get(monthKey(e.x.date));
+      if(pair){pair[0]+=e.disbursed||0;pair[1]+=e.collection||0;}
+    }
+    const max=Math.max(...[...buckets.values()].flat());if(!max)return '';
+    return '<section class="rf-flow"><header><b>Monthly cash flow</b><small>Up to six months in selection</small></header><div class="rf-month"><b>Month</b><b>Net disbursed</b><b>Collected</b></div>'+
+      [...buckets].reverse().map(([m,pair])=>'<div class="rf-month"><span>'+monthLabel(m)+'</span>'+pair.map(n=>'<span>'+esc(money(n))+'<i style="width:'+100*n/max+'%"></i></span>').join('')+'</div>').join('')+'</section>';
+  }
+  function reportsView(){
+    const d=reportData(),v=d.totals,hidden=db.settings.hide;
+    const show=(k,n=v[k])=>hidden?'••••':esc(dashMoney(k,n));
+    const choose=(key,label,opts)=>'<label>'+label+'<select name="'+key+'" data-rfilter="'+key+'">'+Object.entries(opts).map(([value,text])=>'<option value="'+value+'" '+(rs[key]===value?'selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
+    const filters='<form class="rf-filters" id="rf-form">'+choose('period','Period',{all:'All time',today:'Today',week:'Last 7 days',month:'This month',custom:'Custom dates'})+
+      choose('product','Loan product',{all:'All products',...products})+choose('status','Account filter',reportStates)+choose('sort','Sort by',{balance:'Highest outstanding',income:'Highest income',late:'Highest overdue',collection:'Highest collection',name:'Name A–Z'})+
+      (rs.period==='custom'?['from','to'].map(key=>'<label>'+(key==='from'?'From':'Through')+'<input name="'+key+'" type="date" required max="'+todayISO()+'" value="'+esc(rs[key])+'"></label>').join(''):'')+
+      '<label class="rf-search">Customer or guarantor<input name="q" type="search" value="'+esc(rs.q)+'" placeholder="Name or mobile number"></label><div><button class="btn primary" type="submit">Apply filters</button><button class="btn soft" type="button" data-ract="reset">Reset</button></div></form>';
+    const tile=(key,note)=>'<div class="rf-tile"><span>'+metrics[key]+'</span><b>'+show(key)+'</b><small>'+note+'</small></div>';
+    const [title,...fields]=reportSets[rs.view];
+    const cells=a=>fields.map(key=>'<td>'+show(key,a[key])+'</td>').join('');
+    const rows=d.accounts.slice(0,rs.limit).map(a=>'<tr><td><button data-nav="#/khata/'+a.k.id+'">'+esc(a.k.name)+'<small>'+products[a.k.type]+(a.k.phone?' · '+esc(a.k.phone):'')+(a.review?' · Review plan':'')+'</small></button></td>'+cells(a)+'</tr>').join('');
+    const exp=(k,t)=>'<button data-ract="'+k+'">'+icon(k==='print'?'print':'download',14)+t+'</button>';
+    return topbar()+'<main class="board rf"><div class="dhead"><div><small>'+esc(db.settings.business||'Portfolio')+'</small><h1>Lending reports</h1></div>'+visibilityButton()+'</div>'+filters+
+      '<div class="rf-meta"><b>'+d.accounts.length+' accounts</b><span>'+dashPeriod(d)+'</span></div>'+
+      (v.review?'<p class="dwarn">'+v.review+' old plans require review. Their amounts are excluded.</p>':'')+
+      '<div class="rf-summary"><div><small>Recognized income</small><b>'+show('income')+'</b><span>Selected period</span></div>'+
+      [['earned','Interest earned'],['fees','File charges'],['penPaid','Other income · penalties']].map(([k,l])=>'<div><small>'+l+'</small><b>'+show(k)+'</b></div>').join('')+'</div>'+
+      '<div class="dgrid">'+tile('gross','Before deductions')+tile('disbursed','Cash released')+tile('collection','Includes penalty receipts')+tile('principal','From collections')+
+      tile('balance','Includes penalties')+tile('unearned','Scheduled loans only')+tile('due','EMIs through '+fmtShort(d.to))+tile('payable','Borrowings & advances')+'</div>'+
+      '<p class="dnote">Balances, unpaid EMIs and unearned interest are measured at '+fmtDate(d.to)+'. Other figures cover the selected period. '+incomeGuide+'</p>'+
+      '<div class="rf-tools">'+choose('view','Account breakdown',Object.fromEntries(Object.entries(reportSets).map(([k,a])=>[k,a[0]])))+'<div class="dtools">'+exp('xlsx','Excel')+exp('pdf','PDF')+exp('print','Print')+exp('full','All metrics · Excel')+'</div></div>'+
+      '<div class="rf-scroll" tabindex="0" role="region" aria-label="'+title+'"><table><thead><tr><th>Account</th>'+fields.map(k=>'<th>'+metrics[k]+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td>Total</td>'+cells(v)+'</tr></tfoot></table></div>'+
+      (!rows?'<p>No matching accounts. Try a wider period or reset the filters.</p>':'')+
+      (rs.limit<d.accounts.length?'<button class="btn soft block" data-ract="more">Show more · '+rs.limit+' of '+d.accounts.length+'</button>':'')+
+      '<p class="dnote">Choose a customer to open their khata. Totals and exports include all matching rows.</p>'+flowChart(d)+
+      '<div class="dtools"><span>Unfiltered transaction archive</span><button data-action="export-csv">All transactions · CSV</button></div></main>'+navBar('reports');
+  }
   /* ---------- reminders ---------- */
   function remindersView() {
     var all = [];
@@ -3133,13 +3223,15 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 
   const ds={product:'all',period:'all',from:'',to:'',q:'',limit:50};
   const products={installment:'Installment',kandhi:'Kandhi',simple:'Simple interest',compound:'Compound',none:'No interest'};
+  const incomeGuide='Installment interest is earned after principal recovery. Kandhi earns a share of each payment plus the file charge at issue. Simple and compound interest accrues over time. Only received penalties count as other income.';
   const metrics={
+    gross:'Gross disbursement',earned:'Interest earned',unearned:'Unearned interest',
     disbursed:'Net disbursement',collection:'Total collected',principal:'Principal recovered',cashInterest:'Interest collected',
     closedLoans:'Loans foreclosed',interestWaived:'Interest waived',penaltyWaived:'Penalty waived',principalWaived:'Principal written off',dueOn:'Due on date',nextWeek:'Next 7 days',penDue:'Due penalty',penPaid:'Penalty recovered',fees:'File charge income',income:'Recognized income',issued:'New loans',accrual:'Interest accrued',
     balance:'Outstanding balance',capital:'Principal outstanding',due:'Unpaid through date',late:'Overdue EMIs',active:'Open loans',
     borrowed:'Borrowed / advances in',repaid:'Repayments out',payable:'Balance payable',review:'Review required'
   };
-  const snapshots=['dueOn','nextWeek','penDue','balance','capital','due','late','active','payable','review'];
+  const snapshots=['unearned','dueOn','nextWeek','penDue','balance','capital','due','late','active','payable','review'];
   const countKeys=['closedLoans','issued','active','review'];
   const rules={
     installment:'Principal first. Income starts after net disbursement is recovered.',
@@ -3148,12 +3240,12 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     compound:'Interest accrues daily and compounds at the selected interval.',
     none:'Cash movements only. No interest is recognized.'
   };
-  function dashRange(){
+  function dashRange(stateRange=ds){
     const now=todayISO();
-    if(ds.period==='custom')return [ds.from,ds.to];
-    return [ds.period==='today'?now:ds.period==='week'?addDays(now,-6):ds.period==='month'?now.slice(0,7)+'-01':'',now];
+    if(stateRange.period==='custom')return [stateRange.from,stateRange.to];
+    return [stateRange.period==='today'?now:stateRange.period==='week'?addDays(now,-6):stateRange.period==='month'?now.slice(0,7)+'-01':'',now];
   }
-  function dashData(from,to,product){
+  function dashData(from,to,product,includeHistory=false){
     const totals={},groups={},accounts=[],events=[];
     const blank=()=>Object.fromEntries(Object.keys(metrics).map(k=>[k,0]));
     Object.assign(totals,blank());
@@ -3178,6 +3270,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
             add({...c,note:'Foreclosure · '+c.note},{closedLoans:1,interestWaived:c.interestWaived,penaltyWaived:c.penaltyWaived,principalWaived:c.principalWaived,principal:c.principal,cashInterest:c.interest,penPaid:c.penalty,income:round2(c.interest+c.penalty),collection:c.amount});
           }
           item.penDue=penaltyStats(k,to).due;
+          if(!closedAt(k,to))item.unearned=Math.max(0,round2(k.instTotal-(isK?k.loanAmount:k.instDisbursed)-s.interest));
           item.balance=round2(Math.max(0,s.net)+item.penDue);item.capital=Math.max(0,s.principal);item.active=+(item.balance>0);
           for(const p of k.penalties||[])for(const x of p.receipts)add({...x,note:'Penalty · '+fmtDate(p.date)+' · '+(x.note||p.note)},{penPaid:x.amount,income:x.amount,collection:x.amount});
           const info=installmentInfo(k,to);
@@ -3196,7 +3289,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
           if(x.date>to)continue;
           if(x.dir===k.loanDir){
             const fees=isK?k.fileCharge:0;
-            add(x,take?{borrowed:x.amount}:{issued:1,disbursed:x.amount,fees,income:fees});
+            add(x,take?{borrowed:x.amount}:{issued:1,gross:k.loanAmount,disbursed:x.amount,fees,income:fees});
           }else if(take)add(x,{repaid:x.amount});
           else{
             paid+=Math.round(x.amount*100);
@@ -3210,36 +3303,37 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         const s=computeKhata(k,to,v=>{
           const {x,...flow}=v;
           if(flow.disbursed>0&&!issued){flow.issued=1;issued=true;}
-          add(x,flow);
+          add(x,{...flow,gross:flow.disbursed||0});
         });
         const opening=from?computeKhata(k,addDays(from,-1)).earned:0;
         item.accrual=item.income=round2(s.earned-opening);
         item.balance=Math.max(0,s.net);item.capital=Math.max(0,s.principal);item.active=+(s.net>0);
         item.payable=Math.max(0,-s.net);
       }
+      item.earned=k.planVersion?item.cashInterest:item.accrual;
       for(const key of Object.keys(metrics)){
         totals[key]=round2(totals[key]+item[key]);group[key]=round2(group[key]+item[key]);
       }
-      if(Object.keys(metrics).some(key=>item[key]))accounts.push(item);
+      if(Object.keys(metrics).some(key=>item[key])||(includeHistory&&k.txns.some(x=>x.date<=to)))accounts.push(item);
     }
     return {from,to,product,totals,groups,accounts,events};
   }
   function dashPeriod(d){return (d.from?fmtDate(d.from):'All time')+' – '+fmtDate(d.to);}
   function dashMoney(key,v){return countKeys.includes(key)?String(v):money(v);}
   function dashRows(d,key){
-    const byAccount=snapshots.includes(key)||key==='income'||key==='accrual';
+    const byAccount=snapshots.includes(key)||['income','accrual','earned'].includes(key);
     const q=ds.q.trim().toLowerCase().split(/\s+/);
     return (byAccount?d.accounts:d.events).filter(r=>r[key]&&q.every(t=>[r.k.name,r.k.phone,r.k.secondaryPhone,r.k.guarantorName,r.k.guarantorPhone,r.k.guarantorSecondaryPhone].join(' ').toLowerCase().includes(t)))
       .sort((a,b)=>byAccount?b[key]-a[key]:(b.x.date.localeCompare(a.x.date)||a.k.name.localeCompare(b.k.name)));
   }
   function dashReport(d,key){
     if(!key){
-      const fields=['disbursed','collection','principal','cashInterest','fees','penDue','penPaid','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review','dueOn','nextWeek',...(d.totals.closedLoans?['closedLoans','interestWaived','penaltyWaived','principalWaived']:[])];
+      const fields=['disbursed','collection','principal','cashInterest','fees','penDue','penPaid','accrual','income','balance','capital','due','late','issued','active','borrowed','repaid','payable','review','dueOn','nextWeek','gross','earned','unearned',...(d.totals.closedLoans?['closedLoans','interestWaived','penaltyWaived','principalWaived']:[])];
       const names=['Account','Phone','Product',...fields.map(x=>metrics[x])];
       return {title:'Portfolio overview',names,rows:d.accounts.map(a=>[a.k.name,a.k.phone||'',products[a.k.type],...fields.map(x=>a[x])]),sum:['Total','','',...fields.map(x=>d.totals[x])]};
     }
-    const rows=dashRows(d,key),byAccount=snapshots.includes(key)||['income','accrual'].includes(key);
-    const extras=key==='closedLoans'?['collection','interestWaived','penaltyWaived','principalWaived']:key==='income'?['cashInterest','accrual','fees','penPaid']:key==='collection'?['principal','cashInterest','penPaid']:key==='issued'?['disbursed']:key==='disbursed'?['fees']:key==='active'?['balance']:[];
+    const rows=dashRows(d,key),byAccount=snapshots.includes(key)||['income','accrual','earned'].includes(key);
+    const extras=key==='closedLoans'?['collection','interestWaived','penaltyWaived','principalWaived']:key==='income'?['earned','fees','penPaid']:key==='collection'?['principal','cashInterest','penPaid']:key==='issued'?['disbursed']:key==='disbursed'?['gross','fees']:key==='gross'?['disbursed']:key==='active'?['balance']:[];
     const names=['Account','Phone','Product',byAccount?'As of':'Date',byAccount?(['dueOn','nextWeek'].includes(key)?'EMI due date':'Next unpaid EMI'):'Payment mode',...extras.map(x=>metrics[x]),metrics[key]];
     const result=rows.map(r=>[r.k.name,r.k.phone||'',products[r.k.type],byAccount?d.to:r.x.date,byAccount?(key==='nextWeek'?r.upcomingDate:key==='dueOn'?d.to:r.next)||'':modeText(r.x)||'—',...extras.map(x=>r[x]||0),r[key]]);
     return {names,title:metrics[key],rows:result,sum:['Total','','','','',...[...extras,key].map(x=>round2(rows.reduce((t,r)=>t+(r[x]||0),0)))]};
@@ -3284,7 +3378,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       const detail=list.slice(0,ds.limit).map(a=>{
         const k=a.k,x=a.x;
         const sub=x?[fmtDate(x.date),modeText(x),x.note].filter(Boolean).join(' · '):
-         key==='income'?(scheduledType(k.type)?'Interest '+money(a.cashInterest)+' · Fees '+money(a.fees)+' · Penalties '+money(a.penPaid):'Accrued '+money(a.accrual)):
+         key==='unearned'?'Contract interest remaining · '+fmtDate(to):key==='earned'?(scheduledType(k.type)?'Recognized on collection':'Accrued in period'):key==='income'?(scheduledType(k.type)?'Interest '+money(a.cashInterest)+' · Fees '+money(a.fees)+' · Penalties '+money(a.penPaid):'Accrued '+money(a.accrual)):
          key==='nextWeek'?'First due in range '+fmtDate(a.upcomingDate):key==='dueOn'?'Due '+fmtDate(d.to):a.next?'Next unpaid '+fmtDate(a.next):'As of '+fmtDate(d.to);
         const split=key==='closedLoans'?'Received '+money(a.collection)+' · Interest waived '+money(a.interestWaived):key==='collection'&&x?.principalWaived!==undefined?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest)+' · Penalty '+money(a.penPaid):key==='collection'&&a.penPaid?'Penalty '+money(a.penPaid):key==='collection'?'Principal '+money(a.principal)+' · Interest '+money(a.cashInterest):
           key==='disbursed'&&a.fees?'File charge '+money(a.fees):'';
@@ -3315,9 +3409,10 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="dlegend">'+names.map(p=>'<button data-segment="'+p+'"><i class="dp-'+p+'"></i>'+products[p]+' '+(hidden?'':Math.round(100*d.groups[p].balance/total)+'%')+'</button>').join('')+'</div></div></div></section>'+
       (v.review?'<button class="dwarn" '+link('review')+'>'+v.review+' legacy plans excluded. Review loans →</button>':'')+
       collectionPanel(d,card,show,hidden)+
-      '<h2>Activity <small>Selected period</small></h2><div class="dgrid">'+card('disbursed','Cash issued after deductions')+card('collection','Actual receipts')+card('income','Interest, fees & received penalties')+card('issued','First loan issue per khata')+'</div>'+
-      '<h2>Loan balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('balance','Includes interest & penalties')+card('active')+card('payable','Borrowings & advances')+'</div>'+
-      '<h2>Recovery & income</h2><div class="dgrid">'+card('principal')+card('cashInterest','Part of collections')+card('fees','Kandhi · At issue')+card('accrual','Simple & compound')+'</div>'+
+      '<h2>Disbursements & collections <small>Selected period</small></h2><div class="dgrid">'+card('gross','Before deductions')+card('disbursed','Cash released')+card('collection','Includes received penalties')+card('issued','First loan issue per khata')+'</div>'+
+      '<h2>Income analysis <small>Selected period</small></h2><div class="dgrid">'+card('earned','Recognized interest')+card('fees','Kandhi · At issue')+card('penPaid','Other income · Receipts only')+card('income','Interest + fees + penalties')+'</div>'+
+      '<h2>Loan balances <small>As of '+fmtDate(to)+'</small></h2><div class="dgrid">'+card('capital')+card('unearned','Remaining contracted interest · EMI loans')+card('balance','Includes interest & penalties')+card('payable','Borrowings & advances')+'</div>'+
+      '<h2>Recovery & accruals</h2><div class="dgrid">'+card('principal')+card('cashInterest','Part of collections')+card('accrual','Simple & compound')+card('active','At period end')+'</div>'+
       '<div class="paired"><section>'+
       (['all','installment','kandhi'].includes(ds.product)?'<h2>Penalties</h2><div class="dgrid">'+card('penDue','Unpaid at period end')+card('penPaid','Received in selected period')+'</div>':'')+
       '</section><section>'+(['all','installment','kandhi'].includes(ds.product)?'<h2>Foreclosures <small>Selected period</small></h2><div class="dgrid">'+card('closedLoans','View settlement receipts')+card('interestWaived','Excluded from income')+(v.penaltyWaived||v.principalWaived?card('penaltyWaived')+card('principalWaived'):'')+'</div>':'')+
@@ -3389,7 +3484,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   function makePDF(report){
     const canvas=document.createElement('canvas');canvas.width=1684;canvas.height=1190;
     const ctx=canvas.getContext('2d'),pages=[],all=report.rows.concat([report.sum]),size=21;
-    const blocks=report.names.length>10?[[0,1,2,3,4,5,6,9],[0,1,2,7,8,10,11,12,13],[0,1,2,14,15,22,23,16,17],[0,1,2,18,19,20,21],...(report.names.length===28?[[0,1,2,24,25,26,27]]:[])]:[report.names.map((_,n)=>n)];
+    const blocks=report.names.length>10?[[0,1,2,24,3,4,5,6],[0,1,2,25,7,9,11,10],[0,1,2,13,26,8,12,17],[0,1,2,14,15,22,23,16],[0,1,2,18,19,20,21],...(report.names.length===31?[[0,1,2,27,28,29,30]]:[])]:[report.names.map((_,n)=>n)];
     const pageCount=blocks.length*Math.ceil(all.length/size);
     function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
     function label(value,x,y,w,px,bold,color,right=false){
@@ -3398,7 +3493,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     }
     for(const [groupIndex,cols] of blocks.entries())for(let start=0;start<all.length;start+=size){
       rect(0,0,1684,1190,'white');rect(52,52,9,91,'#08796f');
-      label(report.title+(blocks.length>1?'   /   '+['Cash flow','Income and balances','Collections and activity','Borrowings and review','Foreclosures'][groupIndex]:''),82,91,1350,37,true,'#0e314d');
+      label(report.title+(blocks.length>1?'   /   '+['Cash flow','Income','Balances','Collections and activity','Borrowings and review','Foreclosures'][groupIndex]:''),82,91,1350,37,true,'#0e314d');
       label(report.subtitle,82,133,1420,22,false,'#45637b');
       label((pages.length+1)+' / '+pageCount,1450,90,170,21,true,'#08796f',true);
       const weights=cols.map(j=>j===0?1.7:report.names[j]==='Payment mode'?1.65:1);
@@ -3558,6 +3653,22 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       f.elements.rangeFrom.value=info.nextDue;
       f.elements.rangeTo.value=which==='10'?pendingEmis(k).slice(0,10).at(-1).due:which==='today'?todayISO():info.row(info.count).due;
       refreshRange(f);return;
+    }
+    const ra=closest(e.target,'[data-ract]');
+    if(ra){
+      const kind=ra.dataset.ract;
+      if(kind!=='reset'&&kind!=='more'){
+        const filterForm=$('#rf-form');
+        if(filterForm){
+          const before=JSON.stringify(rs);
+          if(!applyReport(filterForm.elements))return;
+          if(before!==JSON.stringify(rs))render();
+        }
+      }
+      if(kind==='reset'){rs=reportDefaults();render();}
+      else if(kind==='more'){rs.limit+=60;render();}
+      else reportOutput(kind);
+      return;
     }
     const segment=closest(e.target,'[data-segment]');
     if(segment){
@@ -3767,6 +3878,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       save(); state.sheet = null; render(); toast(t('saved')); return;
     }
     if (a === 'export-csv') {
+      if(db.settings.hide&&!confirm('This export contains visible amounts for all accounts. Continue?'))return;
       if (!db.khatas.length) { toast(t('no_data')); return; }
       var out = [['Khata', 'Type', 'Date', 'Direction', 'Amount', 'Note', 'Payment mode', 'Split','Kandhi file charge','Kandhi principal recovered','Kandhi interest recovered','Kandhi income','Penalty charged','Penalty recovered','Penalty ID','Closure principal','Closure interest','Principal written off','Interest waived','Penalty waived']];
       db.khatas.forEach(function (kk) {
@@ -3784,7 +3896,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
           out.push([kk.name, kk.type, x.date, x.dir, x.amount, x.note || '', (x.mode || ''), mixedParts(x),fee,share?.principal??'',share?.interest??'',share?.interest??fee,'','','']);
         });
       });
-      var csv = '\uFEFF'+out.map(function (r) { while(r.length<out[0].length)r.push('');return r.map(function (v) { return '"' + String(v??'').replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
+      var csv = '\uFEFF'+out.map(function (r) { while(r.length<out[0].length)r.push('');return r.map(function (v) { return '"' + (typeof v==='string'&&/^\s*[=+@-]/.test(v)?"'":"") + String(v??'').replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
       downloadFile('byajkhata-' + todayISO() + '.csv', csv, 'text/csv');
       toast(t('saved')); return;
     }
@@ -3823,6 +3935,18 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       return;
     }
     if(e.target.tagName==='SELECT'&&closest(e.target,'#khata-form .terms-installment')){updateInstHint(e.target.name);return;}
+    if(e.target.dataset?.rfilter){
+      const key=e.target.dataset.rfilter;
+      if(key==='view'){
+        if(!applyReport($('#rf-form').elements))return;
+        rs.view=e.target.value;
+      }
+      else{
+        const el=e.target.form.elements;
+        if(!applyReport(el))return;
+      }
+      rs.limit=60;render();return;
+    }
     if(e.target.id==='ledger-type'){state.product=e.target.value;state.listLimit=60;render();return;}
     if(e.target.id==='d-product'||e.target.id==='d-period'){
       if(e.target.id==='d-product')ds.product=e.target.value;
@@ -3908,6 +4032,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     if(f.id==='fc-form'){e.preventDefault();saveClosing(f);return;}
     if(f.id==='pen-form'){e.preventDefault();savePenalty(f);return;}
     if(f.id==='range-form'){e.preventDefault();saveRange(f);return;}
+    if(f.id==='rf-form'){e.preventDefault();if(applyReport(f.elements))render();return;}
     if(f.id==='d-dates'){
       e.preventDefault();const start=f.elements.dfrom.value,end=f.elements.dto.value;
       if(!validDate(start)||!validDate(end)||end>todayISO()||end<start)return toast('Check your date range.');
