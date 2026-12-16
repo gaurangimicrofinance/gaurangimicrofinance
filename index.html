@@ -979,6 +979,9 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 .rf .dtools{flex-wrap:wrap}.rf-tools label{width:100%}
 }
 }
+#fc-period{white-space:pre-line;line-height:1.8;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;border-left:4px solid #098676}
+#fc-period::first-line{font-size:15px;color:#103954;font-weight:750}
+.fc-review{padding:12px 14px;background:#fff6e6;border:1px solid #ebd3aa;color:#794010;line-height:1.5;border-radius:12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -995,7 +998,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.5.0';
+  var VERSION = '2.5.1';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1603,7 +1606,9 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     var periods = months / monthsPer;
     var p = num(principal), r = num(rate) / 100;
     if (mode === 'compound') {
-      var total = p * Math.pow(1 + r, periods);
+      // Match computeKhata: capitalize completed cycles, accrue the remaining days.
+      const whole=Math.floor(periods);
+      var total=p*Math.pow(1+r,whole)*(1+r*(periods-whole));
       return { interest: round2(total - p), total: round2(total) };
     }
     return { interest: round2(p * r * periods), total: round2(p + p * r * periods) };
@@ -2424,8 +2429,14 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   // A foreclosure is one receipt. The original EMIs stay intact for historical statements.
   function closedAt(k,date){return !!k.closure&&k.closure.date<=(date||todayISO());}
   function beforeClose(k){return {...k,closure:undefined};}
+  // The EMI schedule defines the standard term. Rate units only price the contract.
+  function scheduledMonths(k){
+    const a=k.installments;
+    return Math.max(1,Math.ceil(units(a.count,a.every,'month',k.startDate,a.dueDay)));
+  }
+  function monthCount(n){return n+' month'+(n===1?'':'s');}
   function closingBase(k){
-    const loan=beforeClose(k),inst=k.installments;
+    const loan=beforeClose(k);
     let earliest=k.startDate,advance='';
     const include=d=>{if(d>earliest)earliest=d;};
     for(const x of k.txns)include(x.date);
@@ -2437,15 +2448,26 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     }
     include(advance);
     const s=computeKhata(loan,earliest);
-    const months=k.type==='installment'&&k.instRatePeriod==='month'&&k.instUnits>0?k.instUnits:
-      Math.max(1,Math.ceil(units(inst.count,inst.every,'month',k.startDate,inst.dueDay)));
+    const months=scheduledMonths(k);
     return {earliest,advance,months,monthly:round2(k.instInterest/months),principal:s.principal,
       interestPaid:s.interest,interest:round2(k.instInterest-s.interest),penalty:penaltyStats(loan,earliest).due,paid:s.repaid};
   }
   function closingCalc(k,b,date,term=b.months){
     const days=daysBetween(k.startDate,date),months=Math.floor(days/30)+1;
-    const target=months>=term?k.instInterest:round2(k.instInterest*months/term);
-    return {days,months,monthly:round2(k.instInterest/term),interest:Math.max(0,round2(target-b.interestPaid))};
+    const total=Math.round(k.instInterest*100),received=Math.round(b.interestPaid*100);
+    // Round the cumulative charge once, even for a recurring monthly fraction.
+    const due=months>=term?total:Number.isSafeInteger(term)?
+      Number((BigInt(total)*BigInt(months)+BigInt(term)/2n)/BigInt(term)):
+      Math.round(round2(k.instInterest*months/term)*100);
+    return {days,months,monthly:round2(k.instInterest/term),target:due/100,
+      interest:Math.max(0,due-received)/100,waiver:Math.max(0,total-Math.max(due,received))/100};
+  }
+  function closingExplanation(k,b,q){
+    return [q.days+' days · '+monthCount(q.months)+' counted',
+      k.installments.count+' × '+freqName(k.installments)+' · Full term '+monthCount(b.months),
+      money(k.instInterest)+' ÷ '+b.months+' = '+money(q.monthly)+' / month',
+      'Interest to date '+money(q.target)+' · Already received '+money(b.interestPaid),
+      'Suggested interest now '+money(q.interest)+' · Waiver '+money(q.waiver)].join('\n');
   }
   function closingBalance(k,asOf){
     const c=k.closure,s=computeKhata(beforeClose(k),asOf);
@@ -2469,8 +2491,10 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   }
   function closeRow(label,value){return '<div class="kv"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
   function closeSummary(k){
-    const c=k.closure,calc=closingCalc(k,{interestPaid:0},c.date,c.term);
-    return '<section class="fc-summary"><h3>Foreclosed · '+fmtDate(c.date)+'</h3><p>'+calc.days+' days · '+calc.months+' charge month(s) · '+money(calc.monthly)+' per month</p>'+
+    const c=k.closure,b=closingBase(k),calc=closingCalc(k,b,c.date);
+    return '<section class="fc-summary"><h3>Foreclosed · '+fmtDate(c.date)+'</h3><p>'+calc.days+' days · '+monthCount(calc.months)+' counted · Scheduled term '+monthCount(b.months)+'</p>'+
+      (c.term!==b.months||c.interest!==calc.interest?'<div class="fc-review">Recorded settlement differs from the schedule. Review the original receipt before making any changes.'+
+        closeRow('Scheduled interest at closure',money(calc.interest))+closeRow('Recorded settlement term',monthCount(c.term))+'</div>':'')+
       closeRow('Principal received',money(c.principal))+closeRow('Interest received',money(c.interest))+
       (c.penalty||c.penaltyWaived?closeRow('Penalty received',money(c.penalty)):'')+
       closeRow('Interest waived',money(c.interestWaived))+(c.principalWaived?closeRow('Principal written off',money(c.principalWaived)):'')+
@@ -2494,11 +2518,11 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       closeRow('Contract interest',money(k.instInterest))+closeRow('Interest already received',money(b.interestPaid))+
       (k.type==='kandhi'?closeRow('File charge already booked',money(k.fileCharge)):'')+
       '<label>Foreclosure & receipt date<input class="input" type="date" required name="date" min="'+b.earliest+'" max="'+today+'" value="'+today+'"></label>'+
-      '<div class="fc-period" id="fc-period"></div><p class="hint">Days 0–29 count as one month, 30–59 as two, 60–89 as three. Interest is capped at the contract amount.</p></div>'+
-      '<div class="card"><b>Settlement amounts</b><div class="grid2">'+box('Full term in months','term',b.months,10000000,'any')+
+      '<div class="fc-period" id="fc-period" aria-live="polite"></div><p class="hint">Days 0–29 count as one month, 30–59 as two, 60–89 as three. The suggestion uses the EMI schedule, caps interest at the contract amount and rounds only after calculating the total.</p></div>'+
+      '<div class="card"><b>Settlement amounts</b><div class="grid2">'+box('Settlement term in months','term',b.months,10000000,'any')+
       box('Principal to collect','principal',b.principal,b.principal)+box('Interest to collect','interest',q.interest,b.interest)+box('Interest waiver','interestWaived',round2(b.interest-q.interest),b.interest)+
       (b.penalty?box('Penalty to collect','penalty',b.penalty,b.penalty)+box('Penalty waiver','penaltyWaived',0,b.penalty):'')+
-      '</div><p class="hint">Changing the date or term recalculates interest. Adjust either interest or waiver to update the other.</p>'+
+      '</div><p class="hint">The term above applies to settlement only. Changing the date or term recalculates settlement interest. You can edit the interest or waiver. The suggestion above always uses the original schedule.</p>'+
       '<button class="btn soft block" type="button" data-action="fc-reset">Restore automatic amounts</button></div>'+
       '</section><section><div id="fc-total" class="fc-total" aria-live="polite"></div>'+
       '<div class="card"><label>Payment mode<select class="input" name="mode" required id="pay-mode"><option value="">Choose payment mode</option>'+payOptions('',false)+'</select></label>'+
@@ -2512,10 +2536,12 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const set=(name,n)=>{if(e[name])e[name].value=String(round2(n));};
     if(src==='reset'){e.term.value=b.months;set('principal',b.principal);set('penalty',b.penalty);set('penaltyWaived',0);}
     const term=+e.term.value;
-    const ok=validDate(date)&&date>=b.earliest&&date<=todayISO()&&term>0&&Number.isFinite(term);
-    const q=ok?closingCalc(k,b,date,term):null;
-    $('#fc-period').textContent=q?q.days+' days · '+q.months+' month(s) · '+money(q.monthly)+' / month · Suggested interest now '+money(q.interest):'Check the date and term. Earliest date is '+fmtDate(b.earliest);
-    if(q&&['date','term','reset'].includes(src)){set('interest',q.interest);set('interestWaived',b.interest-q.interest);}
+    const validDay=validDate(date)&&date>=b.earliest&&date<=todayISO();
+    const automatic=validDay?closingCalc(k,b,date):null;
+    const ok=validDay&&term>=0.000001&&term<=10000000&&Number.isFinite(term);
+    const q=ok?(term===b.months?automatic:closingCalc(k,b,date,term)):null;
+    $('#fc-period').textContent=automatic?closingExplanation(k,b,automatic):'Choose a date from '+fmtDate(b.earliest)+' through '+fmtDate(todayISO())+'.';
+    if(q&&['date','term','reset'].includes(src)){set('interest',q.interest);set('interestWaived',q.waiver);}
     for(const name of ['interest','penalty']){
       if(src===name)set(name+'Waived',b[name]-Number(e[name].value));
       if(src===name+'Waived')set(name,b[name]-Number(e[name+'Waived'].value));
@@ -2536,7 +2562,8 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const split=c.amount?paymentParts(f,c.mode,c.amount):{};
     if(split.parts)c.parts=split.parts;
     $('#fc-total').innerHTML=good?'<small>FINAL AMOUNT TO COLLECT</small><strong>'+money(c.amount)+'</strong>'+
-      'Interest waived '+money(c.interestWaived)+(b.penalty?' · Penalty waived '+money(c.penaltyWaived):'')+
+      'Interest waived '+money(c.interestWaived)+
+      (term!==b.months||c.interest!==automatic.interest?'<p>Adjusted settlement · '+monthCount(term)+' · Interest '+money(c.interest)+' (schedule '+money(automatic.interest)+')</p>':'')+(b.penalty?' · Penalty waived '+money(c.penaltyWaived):'')+
       (c.principalWaived?'<p>Principal write-off '+money(c.principalWaived)+'</p>':'')+
       (split.error?'<p>'+esc(split.error)+'</p>':''):'Check the amounts, date and term. Each amount must stay within its balance.';
     $('#fc-save').disabled=!good||!!split.error;
@@ -2547,7 +2574,9 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const k=db.khatas.find(x=>x.id===f.dataset.k),c=refreshClosing(f);
     if(!c||!validClosing(k,c))return toast('Review the date, balance and payment split.');
     if(c.principalWaived&&!confirm('Write off '+money(c.principalWaived)+' of unpaid principal? This is a loss, not a collection.'))return;
-    if(!confirm('Close '+k.name+' on '+fmtDate(c.date)+'?\nPayment received '+money(c.amount)+' · '+modeText(c)+'\nPrincipal '+money(c.principal)+' · Interest '+money(c.interest)+' · Penalty '+money(c.penalty)+'\nInterest waived '+money(c.interestWaived)+' · Penalty waived '+money(c.penaltyWaived)+'\nRemaining balance '+money(0)))return;
+    const suggested=closingCalc(k,closingBase(k),c.date);
+    const adjustment=c.interest!==suggested.interest?'\nScheduled interest '+money(suggested.interest)+' · Adjusted to '+money(c.interest):'';
+    if(!confirm('Close '+k.name+' on '+fmtDate(c.date)+'?\nPayment received '+money(c.amount)+' · '+modeText(c)+adjustment+'\nPrincipal '+money(c.principal)+' · Interest '+money(c.interest)+' · Penalty '+money(c.penalty)+'\nInterest waived '+money(c.interestWaived)+' · Penalty waived '+money(c.penaltyWaived)+'\nRemaining balance '+money(0)))return;
     k.closure=c;save();f._saved=true;go('#/khata/'+k.id);toast('Loan foreclosed');
   }
   function canCharge(k){return k && scheduledType(k.type)&&k.loanDir!=='got'&&!!k.planVersion;}
@@ -2872,7 +2901,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="field"><label>' + esc(t('unit')) + '</label><select class="input" name="unit">' +
       '<option value="month" ' + (c.unit === 'month' ? 'selected' : '') + '>' + esc(t('month')) + '</option>' +
       '<option value="year" ' + (c.unit === 'year' ? 'selected' : '') + '>' + esc(t('year')) + '</option></select></div></div>' +
-      '<p class="hint">1 month = 30 days. 1 year = 365 days. Diary buffers apply only in Installment Khata.</p>'+
+      '<p class="hint">1 month = 30 days. 1 year = 365 days. Compounding uses the rate period. Partial cycles accrue proportionally. Diary buffers apply only in Installment Khata.</p>'+
       '<button class="btn primary block" type="submit">' + icon('calc', 18) + esc(t('calculator')) + '</button></form>' +
       '<section class="calc-results">'+(res ? '<div class="card" style="margin-top:12px;background:linear-gradient(160deg,#0A6DB4,#005A9E);color:#fff;border:0">' +
         '<div class="hero-top" style="color:#fff;opacity:.85">' + esc(t('total_interest')) + '</div>' +
