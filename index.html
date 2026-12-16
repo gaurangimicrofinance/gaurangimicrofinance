@@ -999,6 +999,13 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 .prior-entry{padding:12px 0;border-top:1px solid #dce6ef;overflow-wrap:anywhere}
 .prior-entry button{margin:8px 8px 0 0}
 }
+@media screen{
+.loan-date-tools{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0 5px}
+.loan-date-tools button{background:#ecf8f5;color:#075c57;border:1px solid #c2e1d9;border-radius:10px;min-height:40px;padding:7px 10px;font-size:12px;font-weight:650}
+.loan-date-tools button:hover,.loan-date-tools button:focus-visible{background:#cdeee5}
+.loan-date-tools button:first-child:not(:last-child){background:#08675f;color:#fff}
+.fc-date-note{display:block;margin-top:6px;font-size:12px;line-height:1.5;color:#4a6575}
+}
 </style>
 </head>
 <body>
@@ -1015,7 +1022,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.5.4';
+  var VERSION = '2.5.5';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1748,6 +1755,27 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   }
 
   // A reference in the future identifies an advance, never a deferred receipt.
+  // A year correction is always opt-in. Never move a real receipt before the loan.
+  function yearChoice(selected,min){
+    if(!validDate(selected)||selected>=min)return '';
+    const md=selected.slice(4),year=Number(min.slice(0,4));
+    for(let y=year;y<=Math.min(9999,year+4);y++){
+      const d=String(y)+md;
+      if(d>=min&&validDate(d))return d;
+    }
+    return '';
+  }
+  function dateTools(selected,min,kind,next){
+    const now=todayISO(),year=yearChoice(selected,min);
+    const button=(label,value)=>'<button type="button" data-loan-date="'+value+'" data-field="'+kind+'">'+esc(label)+'</button>';
+    return (year?button('Use '+fmtDate(year),year):'')+
+      button('Today · '+fmtDate(now),now)+
+      (next&&next>now&&next!==year?button('Next due · '+fmtDate(next),next):'');
+  }
+  function dateProblem(value,min,closing){
+    if(!validDate(value))return 'Enter a complete date including the year.';
+    return fmtDate(value)+' is before '+(closing?'the latest loan entry':'the loan start')+' ('+fmtDate(min)+'). Check the year.';
+  }
   function postedDate(selected){
     return validDate(selected)&&selected>todayISO()?todayISO():selected;
   }
@@ -2388,7 +2416,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const r={lump:true,reference,paidDate,items:[],advance:0,skipped:0,partial:0,amount:0,error:'',remaining:info.remaining};
     const bad=error=>({...r,error});
     if(k.closure||!scheduledType(k.type)||!k.planVersion||!hasEmiPlan(k)||!info.nextDue)return bad('No open EMI schedule.');
-    if(!validDate(paidDate)||paidDate<k.startDate||paidDate>'9999-12-31')return bad('Choose a valid date on or after the loan start.');
+    if(!validDate(paidDate)||paidDate<k.startDate||paidDate>'9999-12-31')return bad(dateProblem(reference,k.startDate,false));
     if(!Number.isSafeInteger(cents)||cents<=0||amount!==cents/100)return bad('Enter a payment greater than zero with up to two decimals.');
     if(cents>Math.round(info.remaining*100))return bad('Payment exceeds the EMI balance of '+money(info.remaining)+'. Penalties are collected separately.');
     let left=cents;
@@ -2516,7 +2544,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     r.amount=cents/100;
     r.remaining=round2(info.remaining-r.amount);
     r.earlier=info.first<r.items[0].n;
-    if(!validDate(paidDate)||paidDate<k.startDate||paidDate>'9999-12-31')return bad('Choose a valid date on or after the loan start.');
+    if(!validDate(paidDate)||paidDate<k.startDate||paidDate>'9999-12-31')return bad(dateProblem(reference,k.startDate,false));
     if(cents<=0||r.remaining<0)return bad('Outstanding balance changed. Reopen the account.');
     return allocateReceipt(k,r,cents,paidDate);
   }
@@ -2575,6 +2603,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   function validClosing(k,c){
     if(!c||!canCharge(k)||!validDate(c.date)||c.date>todayISO()||typeof c.note!=='string'||!Number.isFinite(c.term)||c.term<=0)return false;
     const b=closingBase(k);
+    if(c.interestThrough!==undefined&&(!validDate(c.interestThrough)||c.interestThrough<c.date))return false;
     if(c.date<b.earliest||b.principal+b.interest<=0)return false;
     for(const key of ['principal','interest','penalty']){
       const v=c[key],w=c[key+'Waived'];
@@ -2588,8 +2617,9 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   }
   function closeRow(label,value){return '<div class="kv"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
   function closeSummary(k){
-    const c=k.closure,b=closingBase(k),calc=closingCalc(k,b,c.date);
+    const c=k.closure,b=closingBase(k),calc=closingCalc(k,b,c.interestThrough||c.date);
     return '<section class="fc-summary"><h3>Foreclosed · '+fmtDate(c.date)+'</h3><p>'+calc.days+' days · '+monthCount(calc.months)+' counted · Scheduled term '+monthCount(b.months)+'</p>'+
+      (c.interestThrough?closeRow('Interest calculated through',fmtDate(c.interestThrough)):'')+
       (c.term!==b.months||c.interest!==calc.interest?'<div class="fc-review">Recorded settlement differs from the schedule. Review the original receipt before making any changes.'+
         closeRow('Scheduled interest at closure',money(calc.interest))+closeRow('Recorded settlement term',monthCount(c.term))+'</div>':'')+
       closeRow('Principal received',money(c.principal))+closeRow('Interest received',money(c.interest))+
@@ -2613,7 +2643,8 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       closeRow('Net disbursed',money(k.instDisbursed))+closeRow('EMIs received',money(b.paid))+closeRow('Principal left',money(b.principal))+
       closeRow('Contract interest',money(k.instInterest))+closeRow('Interest already received',money(b.interestPaid))+
       (k.type==='kandhi'?closeRow('File charge already booked',money(k.fileCharge)):'')+
-      '<label>Foreclosure & receipt date<input class="input" type="date" required name="date" min="'+b.earliest+'" max="'+today+'" value="'+today+'"></label>'+
+      '<label>Calculate interest through<input class="input" type="date" required name="date" min="'+b.earliest+'" max="9999-12-31" value="'+today+'"></label>'+
+      '<div id="fc-choices" class="loan-date-tools">'+dateTools(today,b.earliest,'date')+'</div><small class="fc-date-note">A future date changes the interest calculation. Confirming closes the loan and records the receipt today.</small>'+
       '<div class="fc-period" id="fc-period" aria-live="polite"></div><p class="hint">Days 0–29 count as one month, 30–59 as two, 60–89 as three. The suggestion uses the EMI schedule, caps interest at the contract amount and rounds only after calculating the total.</p></div>'+
       '<div class="card"><b>Settlement amounts</b><div class="grid2">'+box('Settlement term in months','term',b.months,10000000,'any')+
       box('Principal to collect','principal',b.principal,b.principal)+box('Interest to collect','interest',q.interest,b.interest)+box('Interest waiver','interestWaived',round2(b.interest-q.interest),b.interest)+
@@ -2632,17 +2663,22 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const set=(name,n)=>{if(e[name])e[name].value=String(round2(n));};
     if(src==='reset'){e.term.value=b.months;set('principal',b.principal);set('penalty',b.penalty);set('penaltyWaived',0);}
     const term=+e.term.value;
-    const validDay=validDate(date)&&date>=b.earliest&&date<=todayISO();
+    const receipt=postedDate(date),validDay=validDate(date)&&receipt>=b.earliest;
+    const choices=$('#fc-choices');
+    if(choices)choices.innerHTML=dateTools(date,b.earliest,'date');
     const automatic=validDay?closingCalc(k,b,date):null;
     const ok=validDay&&term>=0.000001&&term<=10000000&&Number.isFinite(term);
     const q=ok?(term===b.months?automatic:closingCalc(k,b,date,term)):null;
-    $('#fc-period').textContent=automatic?closingExplanation(k,b,automatic):'Choose a date from '+fmtDate(b.earliest)+' through '+fmtDate(todayISO())+'.';
-    if(q&&['date','term','reset'].includes(src)){set('interest',q.interest);set('interestWaived',q.waiver);}
+    $('#fc-period').textContent=automatic?closingExplanation(k,b,automatic):dateProblem(date,b.earliest,true);
+    const key=date+'|'+term,changed=f._settlementKey!==key;
+    f._settlementKey=key;
+    if(q&&(changed||['date','term','reset'].includes(src))){set('interest',q.interest);set('interestWaived',q.waiver);}
     for(const name of ['interest','penalty']){
       if(src===name)set(name+'Waived',b[name]-Number(e[name].value));
       if(src===name+'Waived')set(name,b[name]-Number(e[name+'Waived'].value));
     }
-    const c={date,term,note:e.note.value.trim(),mode:e.mode.value};
+    const c={date:receipt,term,note:e.note.value.trim(),mode:e.mode.value};
+    if(validDay&&date>receipt)c.interestThrough=date;
     let good=ok;
     for(const name of ['principal','interest','interestWaived','penalty','penaltyWaived']){
       const field=e[name];c[name]=field?Number(field.value):0;
@@ -2654,14 +2690,16 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     e.mode.required=c.amount>0;e.mode.disabled=!e.mode.required;
     if(!c.amount)c.mode='';
     $('#mixed-box').style.display=c.mode==='mixed'?'block':'none';
+    $$('[data-part]',f).forEach(input=>input.disabled=c.mode!=='mixed');
     if(c.mode==='mixed')updateMixedTotal();
     const split=c.amount?paymentParts(f,c.mode,c.amount):{};
     if(split.parts)c.parts=split.parts;
     $('#fc-total').innerHTML=good?'<small>FINAL AMOUNT TO COLLECT</small><strong>'+money(c.amount)+'</strong>'+
+      (c.interestThrough?'<p>Close &amp; receive on '+fmtDate(c.date)+'<br>Interest through '+fmtDate(c.interestThrough)+'</p>':'')+
       'Interest waived '+money(c.interestWaived)+
       (term!==b.months||c.interest!==automatic.interest?'<p>Adjusted settlement · '+monthCount(term)+' · Interest '+money(c.interest)+' (schedule '+money(automatic.interest)+')</p>':'')+(b.penalty?' · Penalty waived '+money(c.penaltyWaived):'')+
       (c.principalWaived?'<p>Principal write-off '+money(c.principalWaived)+'</p>':'')+
-      (split.error?'<p>'+esc(split.error)+'</p>':''):'Check the amounts, date and term. Each amount must stay within its balance.';
+      (split.error?'<p>'+esc(split.error)+'</p>':''):!validDay?esc(dateProblem(date,b.earliest,true)):!ok?'Enter a positive settlement term.':'Check the amounts. Each amount must stay within its balance.';
     $('#fc-save').disabled=!good||!!split.error;
     if(good&&!split.error)return c;
   }
@@ -2670,9 +2708,9 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const k=db.khatas.find(x=>x.id===f.dataset.k),c=refreshClosing(f);
     if(!c||!validClosing(k,c))return toast('Review the date, balance and payment split.');
     if(c.principalWaived&&!confirm('Write off '+money(c.principalWaived)+' of unpaid principal? This is a loss, not a collection.'))return;
-    const suggested=closingCalc(k,closingBase(k),c.date);
+    const suggested=closingCalc(k,closingBase(k),c.interestThrough||c.date);
     const adjustment=c.interest!==suggested.interest?'\nScheduled interest '+money(suggested.interest)+' · Adjusted to '+money(c.interest):'';
-    if(!confirm('Close '+k.name+' on '+fmtDate(c.date)+'?\nPayment received '+money(c.amount)+' · '+modeText(c)+adjustment+'\nPrincipal '+money(c.principal)+' · Interest '+money(c.interest)+' · Penalty '+money(c.penalty)+'\nInterest waived '+money(c.interestWaived)+' · Penalty waived '+money(c.penaltyWaived)+'\nRemaining balance '+money(0)))return;
+    if(!confirm('Close '+k.name+' on '+fmtDate(c.date)+'?'+(c.interestThrough?'\nInterest calculated through '+fmtDate(c.interestThrough)+' · This loan will close today.':'')+'\nPayment received '+money(c.amount)+' · '+modeText(c)+adjustment+'\nPrincipal '+money(c.principal)+' · Interest '+money(c.interest)+' · Penalty '+money(c.penalty)+'\nInterest waived '+money(c.interestWaived)+' · Penalty waived '+money(c.penaltyWaived)+'\nRemaining balance '+money(0)))return;
     k.closure=c;save();f._saved=true;go('#/khata/'+k.id);toast('Loan foreclosed');
   }
   function canCharge(k){return k && scheduledType(k.type)&&k.loanDir!=='got'&&!!k.planVersion;}
@@ -2813,7 +2851,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="range-quick"><button type="button" data-quick="10">Next 10 unpaid</button><button type="button" data-quick="today">Due through today</button><button type="button" data-quick="all">All unpaid</button></div>'+
       '<p class="hint">Next unpaid '+fmtDate(first)+' · Last scheduled '+fmtDate(last)+'</p></div>')+
       '<div id="range-total" aria-live="polite"></div><details '+(lump?'open':'')+' class="card range-lines'+(lump?' ls-preview':'')+'"><summary id="range-caption">Review installments</summary><div id="range-lines"></div></details>'+
-      '</section><section><div class="card range-pay"><div class="field"><label for="range-date">Payment date</label><input required id="range-date" type="date" class="input" name="paidDate" value="'+now+'" min="'+k.startDate+'" max="9999-12-31"><small class="hint">Payments post immediately. A future date is saved as an advance reference. Earlier receipt dates stay unchanged.</small></div>'+
+      '</section><section><div class="card range-pay"><div class="field"><label for="range-date">Payment or advance date</label><input required id="range-date" type="date" class="input" name="paidDate" value="'+now+'" min="'+k.startDate+'" max="9999-12-31"><div id="pay-choices" class="loan-date-tools">'+dateTools(now,k.startDate,'paidDate',first)+'</div><small class="hint">Loan start · '+fmtDate(k.startDate)+'. Payments post immediately. A future date is saved as an advance reference. Earlier receipt dates stay unchanged.</small></div>'+
       '<div class="field"><label for="pay-mode">Payment mode</label><select class="input" required name="mode" id="pay-mode"><option value="" selected disabled>Choose payment mode</option>'+payOptions('',false)+'</select></div>'+
       mixedBoxHTML()+'<div id="range-status" role="status"></div><label for="range-note">Note or reference (optional)</label><input class="input" name="note" maxlength="100" id="range-note" placeholder="Receipt or transfer reference"></div>'+
       '<button id="range-save" class="btn primary block" type="submit" disabled>'+(borrowed?'Save repayment':'Save collection')+'</button></section></form></main>'+navBar('home');
@@ -2848,6 +2886,11 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     const z=form.elements,mode=z.mode.value;
     if(recalc||!form._range){
       const r=rangeValues(form,k);form._range=r;form._limit=40;
+      const choices=$('#pay-choices');
+      if(choices){
+        if(!form._nextDue)form._nextDue=installmentInfo(k).nextDue;
+        choices.innerHTML=dateTools(z.paidDate.value,k.startDate,'paidDate',form._nextDue);
+      }
       const count=r.items.length,borrowed=k.loanDir==='got';
       const pair=(label,value)=>'<div><span>'+label+'</span><b>'+esc(money(value))+'</b></div>';
       $('#range-total').innerHTML=r.lump&&!z.lumpAmount.value?'':r.error?'<div class="range-error">'+esc(r.error)+'</div>':
@@ -2863,7 +2906,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     $$('[data-part]',form).forEach(el=>el.disabled=mode!=='mixed');
     updateMixedTotal();
     const status=$('#range-status');
-    status.textContent=mode==='mixed'?(split.error||'Payment split matches the total.'):'';
+    status.textContent=!r.error?(split.error||(mode==='mixed'?'Payment split matches the total.':'')):'';
     status.className=split.error?'range-invalid':'range-good';
     const btn=$('#range-save');
     btn.disabled=!!(form._saved||r.error||split.error);
@@ -3254,7 +3297,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         (!k.closure&&e.paid&&e.amt?'<small class="ls-balance-print">'+m(e.amt)+' left</small>':'')+'</td></tr></tbody>');
     }
     const c=k.closure;
-    const closed=c?'<div class="cs-close"><b>Foreclosed · '+fmtDate(c.date)+'</b><p>Final loan payment '+m(round2(c.principal+c.interest))+
+    const closed=c?'<div class="cs-close"><b>Foreclosed · '+fmtDate(c.date)+'</b>'+(c.interestThrough?'<p>Interest calculated through '+fmtDate(c.interestThrough)+'</p>':'')+'<p>Final loan payment '+m(round2(c.principal+c.interest))+
       (c.mode?' · '+esc(modeText(c)):'')+'</p><p>Interest waived '+m(c.interestWaived)+(c.penaltyWaived?' · Penalty waived '+m(c.penaltyWaived):'')+'</p></div>':'';
     return '<article class="stmt repayment"><div class="cs-top"><header class="cs-header"><div><h1>'+esc(db.settings.business||'ByajKhata')+
       '</h1><small>'+(isK?'Kandhi':'Installment')+' statement</small></div><span class="cs-type">'+(borrowed?'Borrowing account':'Loan account')+'</span></header>'+
@@ -3394,7 +3437,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         else{
           if(closedAt(k,to)){
             const c=k.closure;
-            add({...c,note:'Foreclosure · '+c.note},{closedLoans:1,interestWaived:c.interestWaived,penaltyWaived:c.penaltyWaived,principalWaived:c.principalWaived,principal:c.principal,cashInterest:c.interest,penPaid:c.penalty,income:round2(c.interest+c.penalty),collection:c.amount});
+            add({...c,note:'Foreclosure · '+(c.interestThrough?'Interest through '+fmtDate(c.interestThrough)+' · ':'')+c.note},{closedLoans:1,interestWaived:c.interestWaived,penaltyWaived:c.penaltyWaived,principalWaived:c.principalWaived,principal:c.principal,cashInterest:c.interest,penPaid:c.penalty,income:round2(c.interest+c.penalty),collection:c.amount});
           }
           item.penDue=penaltyStats(k,to).due;
           if(!closedAt(k,to))item.unearned=Math.max(0,round2(k.instTotal-(isK?k.loanAmount:k.instDisbursed)-s.interest));
@@ -3768,6 +3811,14 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   }
 
   document.addEventListener('click', function (e) {
+    const choice=closest(e.target,'[data-loan-date]');
+    if(choice){
+      const name=choice.dataset.field,form=$(name==='date'?'#fc-form':'#range-form');
+      if(!form||!validDate(choice.dataset.loanDate))return;
+      form.elements[name].value=choice.dataset.loanDate;
+      if(name==='date')refreshClosing(form,'date');else refreshRange(form);
+      return;
+    }
     const quick=closest(e.target,'[data-quick]');
     if(quick){
       const f=$('#range-form');if(!f)return;
@@ -4012,7 +4063,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         const splits=kandhiEntries(kk);
         if(kk.closure){
           const c=kk.closure,isK=kk.type==='kandhi';
-          out.push([kk.name,kk.type,c.date,'Foreclosure',c.amount,c.note,c.mode,mixedParts(c),'',isK?c.principal:'',isK?c.interest:'',isK?c.interest:'','',c.penalty,'',c.principal,c.interest,c.principalWaived,c.interestWaived,c.penaltyWaived]);
+          out.push([kk.name,kk.type,c.date,'Foreclosure',c.amount,(c.interestThrough?'Interest through '+fmtDate(c.interestThrough)+' · ':'')+c.note,c.mode,mixedParts(c),'',isK?c.principal:'',isK?c.interest:'',isK?c.interest:'','',c.penalty,'',c.principal,c.interest,c.principalWaived,c.interestWaived,c.penaltyWaived]);
         }
         for(const p of kk.penalties||[]){
           out.push([kk.name,kk.type,p.date,'Penalty charged','',p.note,'','','','','','',p.amount,'',p.id]);
