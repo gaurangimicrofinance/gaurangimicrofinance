@@ -1006,6 +1006,13 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 .loan-date-tools button:first-child:not(:last-child){background:#08675f;color:#fff}
 .fc-date-note{display:block;margin-top:6px;font-size:12px;line-height:1.5;color:#4a6575}
 }
+.funding{display:grid;gap:12px;min-width:0;background:#f2faf8;border:1px solid #bfdfd9;border-radius:16px;padding:clamp(12px,1.5vw,18px)}
+.funding[hidden],.funding [hidden]{display:none!important}
+.fund-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#10465a;font-size:15px}
+.fund-line b{font-size:20px;letter-spacing:-.4px;color:#00685f}
+.funding .hint{margin:0;line-height:1.5}
+.funding .field{margin:0;min-width:0}
+.funding .kv span{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1022,7 +1029,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.5.5';
+  var VERSION = '2.6.0';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1131,7 +1138,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     type_none: 'No byaj', type_simple: 'Simple', type_compound: 'Compound', type_installment: 'Installment',
     sync_note: 'All data is saved in this browser only. Take a backup file to keep it safe.',
     payment_mode: 'Payment mode', mode_label: 'Mode', call: 'Call',
-    mode_cash: 'Cash', mode_mixed: 'Mixed payment (cash + online)', mode_bank: 'Bank transfer',
+    mode_cash: 'Cash', mode_mixed: 'Mixed payment', mode_bank: 'Bank transfer',
     mode_upi_phonepe: 'UPI - PhonePe', mode_upi_gpay: 'UPI - Google Pay',
     mode_upi_paytm: 'UPI - Paytm', mode_upi_airtel: 'UPI - Airtel Payments Bank',
     mode_bank_neft: 'Bank - NEFT', mode_bank_rtgs: 'Bank - RTGS', mode_bank_imps: 'Bank - IMPS',
@@ -1338,7 +1345,11 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
           }
           check(sum===Math.round(x.amount*100));
         }
-        if(importing&&x.mode==='mixed')check(x.parts&&PART_KEYS.every(m=>!Object.hasOwn(x.parts,m)||Number.isFinite(x.parts[m])&&x.parts[m]>=0)&&round2(PART_KEYS.reduce((a,m)=>a+num(x.parts[m]),0))===x.amount);
+        if(importing&&x.mode==='mixed'){
+          check(x.parts&&typeof x.parts==='object'&&!Array.isArray(x.parts)&&Object.entries(x.parts).every(([m,v])=>PART_KEYS.includes(m)&&Number.isFinite(v)&&v>=0&&round2(v)===v));
+          check(Object.values(x.parts).reduce((a,v)=>a+Math.round(v*100),0)===Math.round(x.amount*100)&&round2(x.amount)===x.amount);
+        }
+        if(x.initialPayout===true)check(!scheduledType(k.type)&&x.dir==='gave'&&x.amount>0&&(PART_KEYS.includes(x.mode)||x.mode==='mixed'));
       }
       if(k.type==='kandhi'){
         check(k.planVersion===3&&k.loanDir==='gave'&&k.interestWhen==='last'&&Number.isFinite(k.fileCharge)&&k.fileCharge>=0&&k.fileCharge<k.loanAmount);
@@ -1877,7 +1888,55 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         '<small>Each payment includes principal and interest in the same proportion. Rounding may shift a paisa between payments.</small>');
     return {err,net,amt,i,fee,finalEmi:emi};
   }
+  function firstPayout(k){
+    return opening(k)||k?.txns.find(x=>x.initialPayout===true&&x.dir==='gave');
+  }
+  function fundingFields(k){
+    const tx=firstPayout(k),mode=tx?.mode||'';
+    const fields='<section id="funding" class="funding">'+
+      '<div class="fund-line"><strong id="fund-title">Disbursement</strong><b id="fund-net"></b></div>'+
+      '<div class="field" id="fund-basic"><label for="fund-amount">Amount given (optional)</label>'+
+      '<input type="number" class="input" inputmode="decimal" min="0.01" step="0.01" name="fundAmount" id="fund-amount" placeholder="Leave blank to open without payment"></div>'+
+      '<div class="field"><label for="fund-mode">Payment mode</label>'+
+      '<select class="input" id="fund-mode" name="fundMode"><option value="">'+(tx&&!mode?'Not recorded · select if known':'Choose payment mode')+'</option>'+payOptions(mode)+'</select></div>'+
+      mixedBoxHTML()+'<div class="hint" id="fund-info" aria-live="polite"></div></section>';
+    return fields.replace(/data-part="([a-z_]+)"/g,(attr,key)=>attr+(mode==='mixed'&&tx.parts?.[key]?' value="'+esc(String(tx.parts[key]))+'"':''));
+  }
+  function fundingState(f,k,plan){
+    const scheduled=scheduledType(f.dataset.type),old=firstPayout(k),basic=!scheduled&&!k?.txns.length;
+    const value=basic?f.elements.fundAmount?.value||'':'';
+    const amount=scheduled?(plan&&!plan.err?plan.net:0):basic?Number(value):old?.amount||0;
+    const mode=f.elements.fundMode?.value||'';
+    const optional=!!old&&!old.mode&&old.amount===amount&&(!scheduled||k.loanDir===(f.dataset.type==='kandhi'?'gave':f.elements.loanDir.value));
+    const invalid=value&&(!(amount>0)||!Number.isSafeInteger(Math.round(amount*100))||round2(amount)!==amount);
+    const active=scheduled||!!old||!!value;
+    const split=invalid?{error:'Enter a valid amount with up to two decimals.'}:active&&amount&&(!optional||mode)?paymentParts(f,mode,amount):{};
+    return {scheduled,old,basic,amount,mode,active,optional,...split};
+  }
+  function refreshFunding(f,plan){
+    if(!f?.elements.fundMode||!$('#funding'))return;
+    const k=db.khatas.find(x=>x.id===f.dataset.id),z=f.elements;
+    const a=fundingState(f,k,plan),mix=a.active&&a.mode==='mixed';
+    const incoming=f.dataset.type==='installment'&&z.loanDir.value==='got';
+    $('#funding').hidden=!a.basic&&!a.active;
+    $('#fund-title').textContent=incoming?'Net amount received':a.scheduled?'Net disbursement':'Opening payment';
+    $('#fund-net').textContent=a.amount>0?money(a.amount):'';
+    $('#fund-basic').hidden=z.fundAmount.disabled=!a.basic;
+    z.fundMode.required=a.active&&!a.optional;
+    z.fundMode.disabled=!a.active;
+    $('#mixed-box').style.display=mix?'block':'none';
+    $$('[data-part]',f).forEach(x=>x.disabled=!mix);
+    if(mix)updateMixedTotal();
+    const note=$('#fund-info');
+    note.textContent=a.error||(!a.active?'Enter an amount to record a payment on the start date.':!a.amount?'Complete the loan details above.':a.optional&&!a.mode?'Original mode unknown. Leave blank to keep the existing record.':mix?'Split matches the payment.':a.old?'Updates the original transaction.':'One transaction will be recorded on the start date.');
+    note.style.color=a.error?'#984110':'';
+  }
   function updateInstHint(src){
+    const plan=calculatePlan(src);
+    refreshFunding($('#khata-form'),plan);
+    return plan;
+  }
+  function calculatePlan(src){
     const f=$('#khata-form');
     if(f&&scheduledType(f.dataset.type)&&f.elements.dueDay){
       const fields=f.elements,e=fields.instEvery.value,dt=fields.startDate.value||todayISO(),day=+fields.dueDay.value;
@@ -2351,12 +2410,13 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div><label>Charge periods</label><input class="input" name="instUnits" type="number" step="any" min="0" inputmode="decimal" value="'+esc(d.instUnits||'')+'"></div></div>'+
       '<div id="inst-hint" aria-live="polite" style="background:#eff7fd;border-radius:14px;padding:14px;margin-top:14px;color:#18496a;font-size:14px"></div></div>' +
 
-      '<div class="field terms-date" style="display:' + (d.type === 'none' ? 'none' : 'block') + '"><label>' + esc(t('start_date')) + '</label>' +
+      '<div class="field terms-date" style="display:block"><label>' + esc(t('start_date')) + '</label>' +
       '<input class="input" name="startDate" type="date" value="' + esc(d.startDate) + '" /></div>' +
 
       '<div class="field"><label>' + esc(t('note')) + '</label>' +
       '<textarea class="input" name="note" maxlength="200" rows="2">' + esc(d.note) + '</textarea></div>' +
 
+      fundingFields(k)+
       '<button class="btn primary block" type="submit" style="margin-top:4px">' + icon('check', 18) + esc(edit ? t('save') : t('add_khata')) + '</button>' +
       '</section></form></main>' + navBar('home');
   }
@@ -2394,7 +2454,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="field"><label>' + esc(t('note')) + '</label>' +
       '<input class="input" name="note" maxlength="60" placeholder="Cash / UPI" value="' + (settling?'Settlement':'') + '" /></div></div>' +
       '<div class="field"><label>' + esc(t('payment_mode')) + '</label>' +
-      '<select class="input" name="mode" id="pay-mode">' + payOptions('cash') + '</select></div>' +
+      '<select class="input" name="mode" id="pay-mode" required><option value="">Choose payment mode</option>' + payOptions('') + '</select></div>' +
       mixedBoxHTML() +
       '<div class="switch"><div><b>' + esc(t('whatsapp')) + '</b><p>' + esc(t('send')) + '</p></div>' +
       '<button type="button" class="toggle" id="wa-toggle" aria-pressed="false"></button></div>' +
@@ -3304,6 +3364,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="cs-id">'+contactSummary(k,true)+
       '<span class="cs-dates"><time><i>Start</i>'+fmtDate(k.startDate)+'</time><time><i>End</i>'+fmtDate(info.row(info.count).due)+'</time><span class="cs-term">'+esc(freq)+'<br>'+info.count+' installments</span></span></div>'+
       '<div class="cs-money">'+metric('Loan amount',money(k.loanAmount))+metric(borrowed?'Total repaid':'Total collected',money(s.repaid))+'</div>'+
+      (opening(k)?.mode?'<small style="display:block;margin-top:6px">'+(borrowed?'Funds received via ':'Disbursed via ')+esc(mixedKeys(opening(k)).map(shortMode).join(' + ')||payLabel(opening(k).mode))+'</small>':'')+
       (k.penalties?.length?'<small>Penalties are shown separately below.</small>':'')+closed+
       '<div class="schedule-title"><b>'+info.paidCount+' paid in full &nbsp; / &nbsp; '+(k.closure?0:info.count-info.paidCount)+' remaining</b>'+
       '<span>Unpaid through today <b>'+m(info.dueNow)+'</b></span></div></div>'+
@@ -3915,13 +3976,17 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         b.classList.toggle('got', b === loan && lv === 'got');
       });
       var lf = $('#khata-form [name="loanDir"]');
-      if (lf) lf.value = lv;
+      if (lf) {lf.value = lv;updateInstHint();}
       return;
     }
     var ty = closest(e.target, '.type-card');
     if (ty) {
       e.preventDefault();
       var form = $('#khata-form');
+      if(form.dataset.type!==ty.getAttribute('data-type')&&!form.dataset.id){
+        form.elements.fundMode.value='';
+        $$('[data-part]',form).forEach(x=>x.value='');
+      }
       form.setAttribute('data-type', ty.getAttribute('data-type'));
       $$('.type-card', form).forEach(function (c) { c.classList.toggle('sel', c === ty); });
       var tp = ty.getAttribute('data-type');
@@ -3929,12 +3994,12 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       $$('.terms-interest', form).forEach(function (x) { x.style.display = interest ? 'block' : 'none'; });
       $$('.terms-compound', form).forEach(function (x) { x.style.display = tp === 'compound' ? 'block' : 'none'; });
       $$('.terms-installment', form).forEach(function (x) { x.style.display = scheduledType(tp) ? 'block' : 'none'; });
-      $$('.terms-date', form).forEach(function (x) { x.style.display = tp === 'none' ? 'none' : 'block'; });
+
       $$('.terms-installment input,.terms-installment select,.terms-interest input,.terms-interest select,.terms-compound select',form)
         .forEach(el=>el.disabled=el.closest('.terms-installment')?!scheduledType(tp):!interest);
       if(tp==='kandhi'&&!form.dataset.id&&!form.dataset.frequencySet)form.elements.instEvery.value='day';
       syncPlanFields(form);
-      if(scheduledType(tp))updateInstHint();
+      updateInstHint();
       return;
     }
 
@@ -4106,6 +4171,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   });
 
   document.addEventListener('change', function (e) {
+    if(closest(e.target,'#funding')){updateInstHint();return;}
     const cf=closest(e.target,'#fc-form');if(cf){refreshClosing(cf,e.target.name);return;}
     const rangeForm=closest(e.target,'#range-form');
     if(rangeForm){
@@ -4150,6 +4216,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
     var msel = closest(e.target, '#pay-mode');
     if (msel) {
       var mbox = $('#mixed-box');
+      if(mbox)$$('[data-part]',mbox).forEach(x=>x.disabled=msel.value!=='mixed');
       if (mbox) mbox.style.display = msel.value === 'mixed' ? 'block' : 'none';
       updateMixedTotal();
       return;
@@ -4175,6 +4242,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   });
 
   document.addEventListener('input', function (e) {
+    if(closest(e.target,'#funding')){updateInstHint();return;}
     const cf=closest(e.target,'#fc-form');if(cf){refreshClosing(cf,e.target.name);return;}
     const rangeForm=closest(e.target,'#range-form');
     if(rangeForm){
@@ -4261,6 +4329,13 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         if(round2(receipts.reduce((s,x)=>s+num(x.amount),0))>plan.amt)return toast('Payments exceed the revised total.');
         if(k && review(k) && !confirm('Verify the old loan before updating. Net '+money(plan.net)+', interest '+money(plan.i)+', total '+money(plan.amt)+'. Keep all repayments?'))return;
       }
+      const funding=fundingState(f,k,plan);
+      const firstDate=fd.get('startDate')||todayISO();
+      if(!plan&&funding.old&&firstDate!==k.startDate){
+        if(!validDate(firstDate)||firstDate>todayISO()||k.txns.some(x=>x!==funding.old&&x.date<firstDate))return toast('The opening payment cannot be after today or after another transaction.');
+      }
+      if(funding.error)return toast(funding.error);
+      if(funding.basic&&funding.active&&(!validDate(fd.get('startDate'))||fd.get('startDate')>todayISO()))return toast('Choose a valid start date up to today.');
       if (!k) {
         k = {
           id: uid(), createdAt: todayISO(), txns: [], reminders: [], settled: false,
@@ -4310,6 +4385,18 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
         /* keep an older EMI plan when a non-installment khata is edited */
         k.installments = blankPlan();
       }
+      if(funding.active){
+        let entry=plan?op:funding.old;
+        if(!entry){
+          entry={id:uid(),initialPayout:true,manual:true,dir:'gave',amount:funding.amount,date:k.startDate,note:t('loan_given'),interest:0};
+          k.txns.push(entry);
+        }
+        if(!plan&&entry.initialPayout)entry.date=k.startDate;
+        if(funding.mode){
+          entry.mode=funding.mode;
+          if(funding.parts)entry.parts=funding.parts;else delete entry.parts;
+        }
+      }
       k.note = String(fd.get('note') || '').trim();
 
       save();if(f.tagName==='FORM')f._saved=true;
@@ -4328,7 +4415,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       if(!Number.isSafeInteger(Math.round(rawAmt*100))||rawAmt!==round2(rawAmt))return toast('Enter an amount with up to two decimals.');
       var amount = round2(rawAmt);
       if (amount <= 0) { toast(t('amount')); return; }
-      var payMode = String(fdd.get('mode') || 'cash');
+      var payMode = String(fdd.get('mode') || '');
       if(!PART_KEYS.includes(payMode)&&payMode!=='mixed')return toast('Choose a payment mode.');
       var parts = null;
       if (payMode === 'mixed') {
