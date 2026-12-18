@@ -1013,6 +1013,9 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
 .funding .hint{margin:0;line-height:1.5}
 .funding .field{margin:0;min-width:0}
 .funding .kv span{overflow-wrap:anywhere}
+#khata-note{resize:vertical;min-height:68px;line-height:1.5}
+#txn-form .txn-method{align-items:start;gap:14px}
+@media(max-width:600px){#txn-form .txn-method{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -1029,7 +1032,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
   'use strict';
 
   var KEY = 'byajkhata.clone.v1';
-  var VERSION = '2.6.0';
+  var VERSION = '2.6.1';
   var PERIOD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
 
   /* ---------- tiny helpers ---------- */
@@ -1752,7 +1755,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="card" style="padding:4px 12px">' +
       PART_KEYS.map(function (m) {
         return '<div class="kv" style="gap:10px;align-items:center"><span style="flex:1;min-width:0;font-size:13.5px">' + esc(payLabel(m)) + '</span>' +
-          '<input class="input" style="width:104px;flex:0 0 104px;text-align:right;padding:7px 9px;font-size:14px" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" data-part="' + m + '" /></div>';
+          '<input aria-label="' + esc(payLabel(m)) + '" class="input" style="width:104px;flex:0 0 104px;text-align:right;padding:7px 9px;font-size:14px" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" data-part="' + m + '" /></div>';
       }).join('') +
       '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span>' + esc(t('mixed_total')) + '</span><b id="mixed-total">' + money(0) + '</b></div>' +
       '</div><p class="hint">' + esc(t('mixed_hint')) + '</p></div>';
@@ -2410,13 +2413,13 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div><label>Charge periods</label><input class="input" name="instUnits" type="number" step="any" min="0" inputmode="decimal" value="'+esc(d.instUnits||'')+'"></div></div>'+
       '<div id="inst-hint" aria-live="polite" style="background:#eff7fd;border-radius:14px;padding:14px;margin-top:14px;color:#18496a;font-size:14px"></div></div>' +
 
-      '<div class="field terms-date" style="display:block"><label>' + esc(t('start_date')) + '</label>' +
-      '<input class="input" name="startDate" type="date" value="' + esc(d.startDate) + '" /></div>' +
-
-      '<div class="field"><label>' + esc(t('note')) + '</label>' +
-      '<textarea class="input" name="note" maxlength="200" rows="2">' + esc(d.note) + '</textarea></div>' +
+      '<div class="field terms-date" style="display:block"><label for="khata-start">' + esc(t('start_date')) + '</label>' +
+      '<input class="input" name="startDate" id="khata-start" type="date" value="' + esc(d.startDate) + '" /></div>' +
 
       fundingFields(k)+
+      '<div class="field"><label for="khata-note">' + esc(t('note')) + '</label>' +
+      '<textarea id="khata-note" class="input" name="note" maxlength="200" rows="2">' + esc(d.note) + '</textarea></div>' +
+
       '<button class="btn primary block" type="submit" style="margin-top:4px">' + icon('check', 18) + esc(edit ? t('save') : t('add_khata')) + '</button>' +
       '</section></form></main>' + navBar('home');
   }
@@ -2449,13 +2452,13 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       '<div class="field"><label>' + esc(t('amount')) + '</label>' +
       '<input class="amount-input" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0" value="' + prefill + '" />'+
       (k.type==='kandhi'?'<div class="due-box" style="margin-top:8px" id="kandhi-payment" aria-live="polite">'+esc(paymentSplit(k,prefill,todayISO()))+'</div>':'')+'</div>' +
-      '<div class="row-2"><div class="field"><label>' + esc(t('date')) + '</label>' +
-      '<input class="input" name="date" type="date" value="' + todayISO() + '" required />'+(k.planVersion?'<small class="hint">Future dates are advance references. Payment posts today.</small>':'')+'</div>' +
-      '<div class="field"><label>' + esc(t('note')) + '</label>' +
-      '<input class="input" name="note" maxlength="60" placeholder="Cash / UPI" value="' + (settling?'Settlement':'') + '" /></div></div>' +
-      '<div class="field"><label>' + esc(t('payment_mode')) + '</label>' +
-      '<select class="input" name="mode" id="pay-mode" required><option value="">Choose payment mode</option>' + payOptions('') + '</select></div>' +
+      '<div class="row-2 txn-method"><div class="field"><label for="txn-date">' + esc(t('date')) + '</label>' +
+      '<input class="input" name="date" id="txn-date" type="date" value="' + todayISO() + '" required />'+(k.planVersion?'<small class="hint">Future dates are advance references. Payment posts today.</small>':'')+'</div>' +
+      '<div class="field"><label for="pay-mode">' + esc(t('payment_mode')) + '</label>' +
+      '<select class="input" name="mode" id="pay-mode" required><option value="">Choose payment mode</option>' + payOptions('') + '</select></div></div>' +
       mixedBoxHTML() +
+      '<div class="field"><label for="txn-note">' + esc(t('note')) + '</label>' +
+      '<input class="input" name="note" id="txn-note" maxlength="60" placeholder="Payment reference" value="' + (settling?'Settlement':'') + '" /></div>' +
       '<div class="switch"><div><b>' + esc(t('whatsapp')) + '</b><p>' + esc(t('send')) + '</p></div>' +
       '<button type="button" class="toggle" id="wa-toggle" aria-pressed="false"></button></div>' +
       '<button class="btn primary block" type="submit">' + icon('check', 18) + esc(t('save_txn')) + '</button>' +
@@ -3985,6 +3988,7 @@ main,.app .board{padding-top:15px;padding-inline:clamp(11px,3.6vw,20px)}
       var form = $('#khata-form');
       if(form.dataset.type!==ty.getAttribute('data-type')&&!form.dataset.id){
         form.elements.fundMode.value='';
+        form.elements.fundAmount.value='';
         $$('[data-part]',form).forEach(x=>x.value='');
       }
       form.setAttribute('data-type', ty.getAttribute('data-type'));
